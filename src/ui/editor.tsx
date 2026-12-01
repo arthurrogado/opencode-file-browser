@@ -2,6 +2,7 @@ import { Show, createMemo, createSignal, createEffect, onCleanup } from "solid-j
 import { TextAttributes, type ScrollBoxRenderable, type TextareaRenderable } from "@opentui/core"
 import type { ResolvedTheme } from "@opencode/theme/tui"
 import type { Settings } from "../lib/settings.js"
+import { textWidth } from "../lib/marquee.js"
 
 export type Doc = {
   readonly path: string
@@ -146,6 +147,7 @@ export function EditorView(props: {
   onPosition?: (position: { scroll?: number; line?: number; column?: number }) => void
   onText: (text: string) => void
   onSave: () => void
+  onToggleWrap?: () => void
   onCursor: (line: number, column: number) => void
   onLeave: () => void
   onKey?: (event: any) => boolean
@@ -163,6 +165,7 @@ export function EditorView(props: {
   const [cursor, setCursor] = createSignal({ line: 1, column: 1 })
   const [scrollLine, setScrollLine] = createSignal(0)
   const [viewport, setViewport] = createSignal(24)
+  const [contentWidth, setContentWidth] = createSignal(0)
   const [findOpen, setFindOpen] = createSignal(false)
   const [findQuery, setFindQuery] = createSignal("")
   const [findStatus, setFindStatus] = createSignal("")
@@ -170,9 +173,15 @@ export function EditorView(props: {
   const [hOffset, setHOffset] = createSignal(0)
   const [hWidth, setHWidth] = createSignal(0)
   let hbar: any
+  let codeEl: any
+  let readBar: any
+  const [readRows, setReadRows] = createSignal("")
+  const [readMax, setReadMax] = createSignal(0)
+  const [readHOffset, setReadHOffset] = createSignal(0)
+  const [readBarWidth, setReadBarWidth] = createSignal(0)
   const longest = createMemo(() => {
     let max = 0
-    for (const line of props.doc.text.split("\n", 5000)) if (line.length > max) max = line.length
+    for (const line of props.doc.text.split("\n", 5000)) max = Math.max(max, textWidth(line))
     return max
   })
 
@@ -194,7 +203,10 @@ export function EditorView(props: {
 
   const syncViewport = () => {
     const scroll = contentScroll
-    if (scroll && !scroll.isDestroyed) setViewport(scroll.viewport.height)
+    if (scroll && !scroll.isDestroyed) {
+      setViewport(scroll.viewport.height)
+      setContentWidth(scroll.viewport.width)
+    }
     if (textarea && !textarea.isDestroyed) {
       setScrollLine(textarea.scrollY)
       setViewport(textarea.height)
@@ -210,7 +222,52 @@ export function EditorView(props: {
       const line = Math.min(total, Math.max(1, Math.round((scroll.scrollTop / max) * (total - 1)) + 1))
       setPreviewLine(line)
       props.onPosition?.({ scroll: scroll.scrollTop, line })
+      syncReadGutter()
     }
+    if (codeEl && !codeEl.isDestroyed) {
+      setReadMax(Math.max(0, codeEl.maxScrollX ?? 0))
+      setReadHOffset(codeEl.scrollX ?? 0)
+    }
+    if (readBar && !readBar.isDestroyed) setReadBarWidth(readBar.width)
+  }
+
+  const codeLines = () => (codeEl && !codeEl.isDestroyed ? codeEl.lineCount : lineCount())
+
+  // The gutter is a sibling of the scrollbox, so it stays pinned while the
+  // text scrolls in either direction. getLineSources maps a visual (wrapped)
+  // row back to its source line, which is what the number must show.
+  const syncReadGutter = () => {
+    if (!props.settings.lineNumbers) {
+      setReadRows("")
+      return
+    }
+    const scroll = contentScroll
+    const code = codeEl
+    if (!scroll || scroll.isDestroyed || !code || code.isDestroyed) {
+      setReadRows("")
+      return
+    }
+    const height = Math.max(1, scroll.viewport.height)
+    const start = Math.max(0, Math.floor(scroll.scrollTop))
+    const total = Math.max(1, code.virtualLineCount ?? code.lineCount ?? 1)
+    const width = gutterWidth(codeLines())
+    let sources: number[] = []
+    try {
+      sources = code.getLineSources?.(start, height) ?? []
+    } catch {}
+    const rows: string[] = []
+    let previous: number | undefined
+    for (let index = 0; index < height; index++) {
+      const source = sources[index]
+      if (start + index >= total || source === undefined) {
+        rows.push(" ".repeat(width))
+        previous = undefined
+        continue
+      }
+      rows.push(source !== previous ? String(source + 1).padStart(width - 1) + " " : " ".repeat(width))
+      previous = source
+    }
+    setReadRows(rows.join("\n"))
   }
   const timer = setInterval(syncViewport, 100)
 
@@ -570,13 +627,16 @@ export function EditorView(props: {
                   event.stopPropagation?.()
                   const width = Math.max(1, hbar.width)
                   const x = Math.max(0, Math.min(width, event.x - hbar.screenX))
-                  const span = Math.max(0, longest() - hWidth())
-                  const target = Math.round((x / width) * span)
+                  const requested = Math.round((x / width) * Math.max(1, longest()))
                   try {
-                    const viewport = textarea.editorView.getViewport()
-                    textarea.editorView.setViewport(target, viewport.offsetY, viewport.width, viewport.height, false)
+                    const row = textarea.logicalCursor.row
+                    const line = props.doc.text.split("\n")[row] ?? ""
+                    // The last cell means the real end, not 97% of it.
+                    const target = x / width > 0.97 ? textWidth(line) : Math.min(requested, textWidth(line))
+                    textarea.editBuffer.setCursor(row, target)
                     syncViewport()
                   } catch {}
+                  focusNow()
                 }}
               >
                 <text fg={props.theme.text.feedback.info.base} wrapMode="none" selectable={false}>
@@ -602,37 +662,79 @@ export function EditorView(props: {
               <Show
                 when={props.doc.diff}
                 fallback={
-                  <scrollbox
-                    ref={(element: ScrollBoxRenderable) => {
-                      contentScroll = element
-                      setTimeout(() => {
-                        if (element && !element.isDestroyed) {
-                          const target = props.initialScroll ?? (props.initialLine ? Math.max(0, props.initialLine - 1) : 0)
-                          if (target) element.scrollTo(target)
-                        }
-                        syncViewport()
-                      }, 40)
-                    }}
-                    flexGrow={1}
-                    minHeight={0}
-                    scrollX={!props.settings.wrap}
-                    horizontalScrollbarOptions={{ visible: !props.settings.wrap }}
-                    verticalScrollbarOptions={{ visible: true }}
-                    onMouseScroll={() => setTimeout(syncViewport, 0)}
-                  >
-                    <box flexDirection="row" flexShrink={0}>
-                      <Show when={gutter()}>
-                        <box width={gutterWidth(lineCount())} flexShrink={0} flexDirection="column">
+                  <box flexDirection="column" flexGrow={1} minHeight={0}>
+                    <box flexDirection="row" flexGrow={1} minHeight={0}>
+                      <Show when={props.settings.lineNumbers}>
+                        <box width={gutterWidth(codeLines())} flexShrink={0} flexDirection="column">
                           <text fg={props.theme.text.muted} wrapMode="none" selectable={false}>
-                            {Array.from({ length: lineCount() }, (_, index) => String(index + 1).padStart(gutterWidth(lineCount()) - 1, " ") + " ").join("\n")}
+                            {readRows()}
                           </text>
                         </box>
                       </Show>
-                      <box flexGrow={1} minWidth={0}>
-                        <code content={props.doc.text} filetype={props.doc.type} syntaxStyle={props.syntax} wrapMode={props.settings.wrap ? "word" : "none"} />
-                      </box>
+                      <scrollbox
+                        ref={(element: ScrollBoxRenderable) => {
+                          contentScroll = element
+                          setTimeout(() => {
+                            if (element && !element.isDestroyed) {
+                              const target = props.initialScroll ?? (props.initialLine ? Math.max(0, props.initialLine - 1) : 0)
+                              if (target) element.scrollTo(target)
+                            }
+                            syncViewport()
+                          }, 40)
+                        }}
+                        flexGrow={1}
+                        minHeight={0}
+                        scrollX={false}
+                        horizontalScrollbarOptions={{ visible: false }}
+                        verticalScrollbarOptions={{ visible: true }}
+                        onMouseScroll={() => setTimeout(syncViewport, 0)}
+                      >
+                        <code
+                          ref={(element: any) => {
+                            codeEl = element
+                            setTimeout(syncViewport, 0)
+                          }}
+                          content={props.doc.text}
+                          filetype={props.doc.type}
+                          syntaxStyle={props.syntax}
+                          wrapMode={props.settings.wrap ? "word" : "none"}
+                          width={Math.max(1, contentWidth() - 2)}
+                        />
+                      </scrollbox>
                     </box>
-                  </scrollbox>
+                    <Show when={!props.settings.wrap && readMax() > 0 && contentWidth() > 0}>
+                      <box height={1} flexShrink={0} flexDirection="row">
+                        <box width={props.settings.lineNumbers ? gutterWidth(codeLines()) : 0} flexShrink={0} />
+                        <box
+                          ref={(element: any) => (readBar = element)}
+                          flexGrow={1}
+                          onMouseUp={(event: any) => {
+                            if (event.button !== 0 || !codeEl || codeEl.isDestroyed) return
+                            event.stopPropagation?.()
+                            const width = Math.max(1, readBar?.width ?? contentWidth())
+                            const x = Math.max(0, Math.min(width, event.x - readBar.screenX))
+                            // The last cell of the track means the real end; the
+                            // host clips two cells before the scrollbar.
+                            const target = x / width > 0.97 ? readMax() + 2 : Math.round((x / width) * readMax())
+                            codeEl.scrollX = target
+                            syncViewport()
+                          }}
+                        >
+                          <text fg={props.theme.text.feedback.info.base} wrapMode="none" selectable={false}>
+                            {(() => {
+                              const width = Math.max(1, readBarWidth() || contentWidth())
+                              const total = readMax() + Math.max(1, contentWidth())
+                              const visible = Math.max(1, contentWidth())
+                              const thumb = Math.max(1, Math.round((visible / total) * width))
+                              const span = Math.max(1, readMax())
+                              const at = Math.round((Math.min(span, readHOffset()) / span) * (width - thumb))
+                              return "░".repeat(Math.max(0, at)) + "█".repeat(thumb) + "░".repeat(Math.max(0, width - at - thumb))
+                            })()}
+                          </text>
+                        </box>
+                      </box>
+                    </Show>
+                  </box>
                 }
               >
                 <scrollbox flexGrow={1} minHeight={0} verticalScrollbarOptions={{ visible: true }}>
@@ -697,9 +799,18 @@ export function EditorView(props: {
         <text fg={props.theme.text.muted} wrapMode="none" truncate flexGrow={1} minWidth={0}>
           {props.doc.external ? "external" : ""}
         </text>
-        <Show when={props.settings.wrap && props.editing}>
-          <text fg={props.theme.text.muted} wrapMode="none" flexShrink={0}>
-            wrap
+        <Show when={props.editing || !props.doc.markdown || !props.markdownPreview}>
+          <text
+            fg={props.settings.wrap ? props.theme.text.action.primary.selected : props.theme.text.muted}
+            wrapMode="none"
+            flexShrink={0}
+            onMouseUp={(event: any) => {
+              if (event.button !== 0) return
+              event.stopPropagation?.()
+              props.onToggleWrap?.()
+            }}
+          >
+            {props.settings.wrap ? "wrap" : "nowrap"}
           </text>
         </Show>
       </box>

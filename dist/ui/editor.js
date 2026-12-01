@@ -9,6 +9,7 @@ import { setProp as _$setProp } from "@opentui/solid";
 import { createElement as _$createElement } from "@opentui/solid";
 import { Show, createMemo, createSignal, createEffect, onCleanup } from "solid-js";
 import { TextAttributes } from "@opentui/core";
+import { textWidth } from "../lib/marquee.js";
 export const isDirty = doc => doc.diff ? false : doc.text !== doc.original;
 const gutterWidth = lines => Math.max(4, String(lines).length + 2);
 const KEYWORDS = new Set("abstract as async await break case catch class const continue debugger default delete do else enum export extends false finally for from function get if implements import in instanceof interface let new null of private protected public readonly return set static super switch this throw true try type typeof undefined var void while yield".split(" "));
@@ -133,6 +134,7 @@ export function EditorView(props) {
   });
   const [scrollLine, setScrollLine] = createSignal(0);
   const [viewport, setViewport] = createSignal(24);
+  const [contentWidth, setContentWidth] = createSignal(0);
   const [findOpen, setFindOpen] = createSignal(false);
   const [findQuery, setFindQuery] = createSignal("");
   const [findStatus, setFindStatus] = createSignal("");
@@ -140,9 +142,15 @@ export function EditorView(props) {
   const [hOffset, setHOffset] = createSignal(0);
   const [hWidth, setHWidth] = createSignal(0);
   let hbar;
+  let codeEl;
+  let readBar;
+  const [readRows, setReadRows] = createSignal("");
+  const [readMax, setReadMax] = createSignal(0);
+  const [readHOffset, setReadHOffset] = createSignal(0);
+  const [readBarWidth, setReadBarWidth] = createSignal(0);
   const longest = createMemo(() => {
     let max = 0;
-    for (const line of props.doc.text.split("\n", 5000)) if (line.length > max) max = line.length;
+    for (const line of props.doc.text.split("\n", 5000)) max = Math.max(max, textWidth(line));
     return max;
   });
   onCleanup(() => {
@@ -166,7 +174,10 @@ export function EditorView(props) {
   const lineCount = () => (props.doc.text.match(/\n/g)?.length ?? 0) + 1;
   const syncViewport = () => {
     const scroll = contentScroll;
-    if (scroll && !scroll.isDestroyed) setViewport(scroll.viewport.height);
+    if (scroll && !scroll.isDestroyed) {
+      setViewport(scroll.viewport.height);
+      setContentWidth(scroll.viewport.width);
+    }
     if (textarea && !textarea.isDestroyed) {
       setScrollLine(textarea.scrollY);
       setViewport(textarea.height);
@@ -185,7 +196,51 @@ export function EditorView(props) {
         scroll: scroll.scrollTop,
         line
       });
+      syncReadGutter();
     }
+    if (codeEl && !codeEl.isDestroyed) {
+      setReadMax(Math.max(0, codeEl.maxScrollX ?? 0));
+      setReadHOffset(codeEl.scrollX ?? 0);
+    }
+    if (readBar && !readBar.isDestroyed) setReadBarWidth(readBar.width);
+  };
+  const codeLines = () => codeEl && !codeEl.isDestroyed ? codeEl.lineCount : lineCount();
+
+  // The gutter is a sibling of the scrollbox, so it stays pinned while the
+  // text scrolls in either direction. getLineSources maps a visual (wrapped)
+  // row back to its source line, which is what the number must show.
+  const syncReadGutter = () => {
+    if (!props.settings.lineNumbers) {
+      setReadRows("");
+      return;
+    }
+    const scroll = contentScroll;
+    const code = codeEl;
+    if (!scroll || scroll.isDestroyed || !code || code.isDestroyed) {
+      setReadRows("");
+      return;
+    }
+    const height = Math.max(1, scroll.viewport.height);
+    const start = Math.max(0, Math.floor(scroll.scrollTop));
+    const total = Math.max(1, code.virtualLineCount ?? code.lineCount ?? 1);
+    const width = gutterWidth(codeLines());
+    let sources = [];
+    try {
+      sources = code.getLineSources?.(start, height) ?? [];
+    } catch {}
+    const rows = [];
+    let previous;
+    for (let index = 0; index < height; index++) {
+      const source = sources[index];
+      if (start + index >= total || source === undefined) {
+        rows.push(" ".repeat(width));
+        previous = undefined;
+        continue;
+      }
+      rows.push(source !== previous ? String(source + 1).padStart(width - 1) + " " : " ".repeat(width));
+      previous = source;
+    }
+    setReadRows(rows.join("\n"));
   };
   const timer = setInterval(syncViewport, 100);
   const focusNow = () => {
@@ -724,13 +779,16 @@ export function EditorView(props) {
               event.stopPropagation?.();
               const width = Math.max(1, hbar.width);
               const x = Math.max(0, Math.min(width, event.x - hbar.screenX));
-              const span = Math.max(0, longest() - hWidth());
-              const target = Math.round(x / width * span);
+              const requested = Math.round(x / width * Math.max(1, longest()));
               try {
-                const viewport = textarea.editorView.getViewport();
-                textarea.editorView.setViewport(target, viewport.offsetY, viewport.width, viewport.height, false);
+                const row = textarea.logicalCursor.row;
+                const line = props.doc.text.split("\n")[row] ?? "";
+                // The last cell means the real end, not 97% of it.
+                const target = x / width > 0.97 ? textWidth(line) : Math.min(requested, textWidth(line));
+                textarea.editBuffer.setCursor(row, target);
                 syncViewport();
               } catch {}
+              focusNow();
             });
             _$setProp(_el$29, "wrapMode", "none");
             _$setProp(_el$29, "selectable", false);
@@ -774,11 +832,45 @@ export function EditorView(props) {
               },
               get fallback() {
                 return (() => {
-                  var _el$46 = _$createElement("scrollbox"),
-                    _el$47 = _$createElement("box"),
-                    _el$50 = _$createElement("box"),
-                    _el$51 = _$createElement("code");
-                  _$insertNode(_el$46, _el$47);
+                  var _el$45 = _$createElement("box"),
+                    _el$46 = _$createElement("box"),
+                    _el$49 = _$createElement("scrollbox"),
+                    _el$50 = _$createElement("code");
+                  _$insertNode(_el$45, _el$46);
+                  _$setProp(_el$45, "flexDirection", "column");
+                  _$setProp(_el$45, "flexGrow", 1);
+                  _$setProp(_el$45, "minHeight", 0);
+                  _$insertNode(_el$46, _el$49);
+                  _$setProp(_el$46, "flexDirection", "row");
+                  _$setProp(_el$46, "flexGrow", 1);
+                  _$setProp(_el$46, "minHeight", 0);
+                  _$insert(_el$46, _$createComponent(Show, {
+                    get when() {
+                      return props.settings.lineNumbers;
+                    },
+                    get children() {
+                      var _el$47 = _$createElement("box"),
+                        _el$48 = _$createElement("text");
+                      _$insertNode(_el$47, _el$48);
+                      _$setProp(_el$47, "flexShrink", 0);
+                      _$setProp(_el$47, "flexDirection", "column");
+                      _$setProp(_el$48, "wrapMode", "none");
+                      _$setProp(_el$48, "selectable", false);
+                      _$insert(_el$48, readRows);
+                      _$effect(_p$ => {
+                        var _v$34 = gutterWidth(codeLines()),
+                          _v$35 = props.theme.text.muted;
+                        _v$34 !== _p$.e && (_p$.e = _$setProp(_el$47, "width", _v$34, _p$.e));
+                        _v$35 !== _p$.t && (_p$.t = _$setProp(_el$48, "fg", _v$35, _p$.t));
+                        return _p$;
+                      }, {
+                        e: undefined,
+                        t: undefined
+                      });
+                      return _el$47;
+                    }
+                  }), _el$49);
+                  _$insertNode(_el$49, _el$50);
                   _$use(element => {
                     contentScroll = element;
                     setTimeout(() => {
@@ -788,99 +880,121 @@ export function EditorView(props) {
                       }
                       syncViewport();
                     }, 40);
-                  }, _el$46);
-                  _$setProp(_el$46, "flexGrow", 1);
-                  _$setProp(_el$46, "minHeight", 0);
-                  _$setProp(_el$46, "verticalScrollbarOptions", {
+                  }, _el$49);
+                  _$setProp(_el$49, "flexGrow", 1);
+                  _$setProp(_el$49, "minHeight", 0);
+                  _$setProp(_el$49, "scrollX", false);
+                  _$setProp(_el$49, "horizontalScrollbarOptions", {
+                    visible: false
+                  });
+                  _$setProp(_el$49, "verticalScrollbarOptions", {
                     visible: true
                   });
-                  _$setProp(_el$46, "onMouseScroll", () => setTimeout(syncViewport, 0));
-                  _$insertNode(_el$47, _el$50);
-                  _$setProp(_el$47, "flexDirection", "row");
-                  _$setProp(_el$47, "flexShrink", 0);
-                  _$insert(_el$47, _$createComponent(Show, {
+                  _$setProp(_el$49, "onMouseScroll", () => setTimeout(syncViewport, 0));
+                  _$use(element => {
+                    codeEl = element;
+                    setTimeout(syncViewport, 0);
+                  }, _el$50);
+                  _$insert(_el$45, _$createComponent(Show, {
                     get when() {
-                      return gutter();
+                      return _$memo(() => !!(!props.settings.wrap && readMax() > 0))() && contentWidth() > 0;
                     },
                     get children() {
-                      var _el$48 = _$createElement("box"),
-                        _el$49 = _$createElement("text");
-                      _$insertNode(_el$48, _el$49);
-                      _$setProp(_el$48, "flexShrink", 0);
-                      _$setProp(_el$48, "flexDirection", "column");
-                      _$setProp(_el$49, "wrapMode", "none");
-                      _$setProp(_el$49, "selectable", false);
-                      _$insert(_el$49, () => Array.from({
-                        length: lineCount()
-                      }, (_, index) => String(index + 1).padStart(gutterWidth(lineCount()) - 1, " ") + " ").join("\n"));
+                      var _el$51 = _$createElement("box"),
+                        _el$52 = _$createElement("box"),
+                        _el$53 = _$createElement("box"),
+                        _el$54 = _$createElement("text");
+                      _$insertNode(_el$51, _el$52);
+                      _$insertNode(_el$51, _el$53);
+                      _$setProp(_el$51, "height", 1);
+                      _$setProp(_el$51, "flexShrink", 0);
+                      _$setProp(_el$51, "flexDirection", "row");
+                      _$setProp(_el$52, "flexShrink", 0);
+                      _$insertNode(_el$53, _el$54);
+                      _$use(element => readBar = element, _el$53);
+                      _$setProp(_el$53, "flexGrow", 1);
+                      _$setProp(_el$53, "onMouseUp", event => {
+                        if (event.button !== 0 || !codeEl || codeEl.isDestroyed) return;
+                        event.stopPropagation?.();
+                        const width = Math.max(1, readBar?.width ?? contentWidth());
+                        const x = Math.max(0, Math.min(width, event.x - readBar.screenX));
+                        // The last cell of the track means the real end; the
+                        // host clips two cells before the scrollbar.
+                        const target = x / width > 0.97 ? readMax() + 2 : Math.round(x / width * readMax());
+                        codeEl.scrollX = target;
+                        syncViewport();
+                      });
+                      _$setProp(_el$54, "wrapMode", "none");
+                      _$setProp(_el$54, "selectable", false);
+                      _$insert(_el$54, () => {
+                        const width = Math.max(1, readBarWidth() || contentWidth());
+                        const total = readMax() + Math.max(1, contentWidth());
+                        const visible = Math.max(1, contentWidth());
+                        const thumb = Math.max(1, Math.round(visible / total * width));
+                        const span = Math.max(1, readMax());
+                        const at = Math.round(Math.min(span, readHOffset()) / span * (width - thumb));
+                        return "░".repeat(Math.max(0, at)) + "█".repeat(thumb) + "░".repeat(Math.max(0, width - at - thumb));
+                      });
                       _$effect(_p$ => {
-                        var _v$34 = gutterWidth(lineCount()),
-                          _v$35 = props.theme.text.muted;
-                        _v$34 !== _p$.e && (_p$.e = _$setProp(_el$48, "width", _v$34, _p$.e));
-                        _v$35 !== _p$.t && (_p$.t = _$setProp(_el$49, "fg", _v$35, _p$.t));
+                        var _v$36 = props.settings.lineNumbers ? gutterWidth(codeLines()) : 0,
+                          _v$37 = props.theme.text.feedback.info.base;
+                        _v$36 !== _p$.e && (_p$.e = _$setProp(_el$52, "width", _v$36, _p$.e));
+                        _v$37 !== _p$.t && (_p$.t = _$setProp(_el$54, "fg", _v$37, _p$.t));
                         return _p$;
                       }, {
                         e: undefined,
                         t: undefined
                       });
-                      return _el$48;
+                      return _el$51;
                     }
-                  }), _el$50);
-                  _$insertNode(_el$50, _el$51);
-                  _$setProp(_el$50, "flexGrow", 1);
-                  _$setProp(_el$50, "minWidth", 0);
+                  }), null);
                   _$effect(_p$ => {
-                    var _v$36 = !props.settings.wrap,
-                      _v$37 = {
-                        visible: !props.settings.wrap
-                      },
-                      _v$38 = props.doc.text,
+                    var _v$38 = props.doc.text,
                       _v$39 = props.doc.type,
                       _v$40 = props.syntax,
-                      _v$41 = props.settings.wrap ? "word" : "none";
-                    _v$36 !== _p$.e && (_p$.e = _$setProp(_el$46, "scrollX", _v$36, _p$.e));
-                    _v$37 !== _p$.t && (_p$.t = _$setProp(_el$46, "horizontalScrollbarOptions", _v$37, _p$.t));
-                    _v$38 !== _p$.a && (_p$.a = _$setProp(_el$51, "content", _v$38, _p$.a));
-                    _v$39 !== _p$.o && (_p$.o = _$setProp(_el$51, "filetype", _v$39, _p$.o));
-                    _v$40 !== _p$.i && (_p$.i = _$setProp(_el$51, "syntaxStyle", _v$40, _p$.i));
-                    _v$41 !== _p$.n && (_p$.n = _$setProp(_el$51, "wrapMode", _v$41, _p$.n));
+                      _v$41 = props.settings.wrap ? "word" : "none",
+                      _v$42 = Math.max(1, contentWidth() - 2);
+                    _v$38 !== _p$.e && (_p$.e = _$setProp(_el$50, "content", _v$38, _p$.e));
+                    _v$39 !== _p$.t && (_p$.t = _$setProp(_el$50, "filetype", _v$39, _p$.t));
+                    _v$40 !== _p$.a && (_p$.a = _$setProp(_el$50, "syntaxStyle", _v$40, _p$.a));
+                    _v$41 !== _p$.o && (_p$.o = _$setProp(_el$50, "wrapMode", _v$41, _p$.o));
+                    _v$42 !== _p$.i && (_p$.i = _$setProp(_el$50, "width", _v$42, _p$.i));
                     return _p$;
                   }, {
                     e: undefined,
                     t: undefined,
                     a: undefined,
                     o: undefined,
-                    i: undefined,
-                    n: undefined
+                    i: undefined
                   });
-                  return _el$46;
+                  return _el$45;
                 })();
               },
               get children() {
-                var _el$44 = _$createElement("scrollbox"),
-                  _el$45 = _$createElement("diff");
-                _$insertNode(_el$44, _el$45);
-                _$setProp(_el$44, "flexGrow", 1);
-                _$setProp(_el$44, "minHeight", 0);
-                _$setProp(_el$44, "verticalScrollbarOptions", {
+                var _el$43 = _$createElement("scrollbox"),
+                  _el$44 = _$createElement("diff");
+                _$insertNode(_el$43, _el$44);
+                _$setProp(_el$43, "flexGrow", 1);
+                _$setProp(_el$43, "minHeight", 0);
+                _$setProp(_el$43, "verticalScrollbarOptions", {
                   visible: true
                 });
-                _$setProp(_el$45, "view", "unified");
-                _$setProp(_el$45, "wrapMode", "none");
+                _$setProp(_el$44, "view", "unified");
+                _$setProp(_el$44, "wrapMode", "none");
                 _$effect(_p$ => {
                   var _v$31 = props.doc.text,
                     _v$32 = props.doc.type,
                     _v$33 = props.syntax;
-                  _v$31 !== _p$.e && (_p$.e = _$setProp(_el$45, "diff", _v$31, _p$.e));
-                  _v$32 !== _p$.t && (_p$.t = _$setProp(_el$45, "filetype", _v$32, _p$.t));
-                  _v$33 !== _p$.a && (_p$.a = _$setProp(_el$45, "syntaxStyle", _v$33, _p$.a));
+                  _v$31 !== _p$.e && (_p$.e = _$setProp(_el$44, "diff", _v$31, _p$.e));
+                  _v$32 !== _p$.t && (_p$.t = _$setProp(_el$44, "filetype", _v$32, _p$.t));
+                  _v$33 !== _p$.a && (_p$.a = _$setProp(_el$44, "syntaxStyle", _v$33, _p$.a));
                   return _p$;
                 }, {
                   e: undefined,
                   t: undefined,
                   a: undefined
                 });
-                return _el$44;
+                return _el$43;
               }
             });
           },
@@ -988,14 +1102,19 @@ export function EditorView(props) {
     _$insert(_el$41, () => props.doc.external ? "external" : "");
     _$insert(_el$36, _$createComponent(Show, {
       get when() {
-        return _$memo(() => !!props.settings.wrap)() && props.editing;
+        return props.editing || !props.doc.markdown || !props.markdownPreview;
       },
       get children() {
         var _el$42 = _$createElement("text");
-        _$insertNode(_el$42, _$createTextNode(`wrap`));
         _$setProp(_el$42, "wrapMode", "none");
         _$setProp(_el$42, "flexShrink", 0);
-        _$effect(_$p => _$setProp(_el$42, "fg", props.theme.text.muted, _$p));
+        _$setProp(_el$42, "onMouseUp", event => {
+          if (event.button !== 0) return;
+          event.stopPropagation?.();
+          props.onToggleWrap?.();
+        });
+        _$insert(_el$42, () => props.settings.wrap ? "wrap" : "nowrap");
+        _$effect(_$p => _$setProp(_el$42, "fg", props.settings.wrap ? props.theme.text.action.primary.selected : props.theme.text.muted, _$p));
         return _el$42;
       }
     }), null);

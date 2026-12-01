@@ -32,6 +32,8 @@ For local development point that entry at a checkout instead:
 - **Editor** — tabs, line numbers, syntax colours while editing, `Enter` for a
   new line, `Ctrl+F` to find inside the file, `Ctrl+S` to save, scrollbar and
   mouse cursor placement.
+- **Reader** — line numbers stay pinned in read mode, including wrapped lines;
+  `w` toggles wrapping and the horizontal scrollbar reaches the real end.
 - **Changes** — stage, unstage, discard, commit, pull, push, branches and
   history. `Enter` opens a unified diff; `F4` jumps to the real file.
 - **Context menu** — right click a file to copy, move (with a folder picker that
@@ -71,7 +73,8 @@ For local development point that entry at a checkout instead:
 | `Ctrl+S` / `Ctrl+W` | save / close tab |
 | `Ctrl+←` `Ctrl+→` | previous / next tab |
 | `e` / `F4` | preview ↔ editor |
-| `m` | Markdown rendered ↔ source |
+| `m` | Markdown rendered ↔ source (source keeps line numbers) |
+| `w` | wrap long lines on/off |
 | `F1` / `F2` | all shortcuts / preferences |
 | `F3` / `Ctrl+G` | focus the changes panel |
 | `F5` | reload tree, file and git status |
@@ -110,6 +113,7 @@ npm run test:unit     # navigation rules (fast, no TUI)
 ./test/e2e-extra.sh   # 13 more: colours, help, hidden files, paths, menus, navigate
 ./test/e2e-links.sh   # click a relative Markdown link and open the target here
 ./test/e2e-marquee.sh # hover a truncated explorer name and read it scrolling
+./test/e2e-read.sh    # read-mode numbers, wrap and horizontal scroll + save
 ```
 
 `dist/` is committed: OpenCode loads the pre-compiled entrypoint.

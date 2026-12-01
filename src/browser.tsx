@@ -154,19 +154,21 @@ export function Browser(props: {
   const [composing, setComposing] = createSignal(false)
   const [inputFocus, setInputFocus] = createSignal(false)
   const [status, setStatus] = createSignal<string>()
+  let statusTimer: ReturnType<typeof setTimeout> | undefined
   const [pendingLine, setPendingLine] = createSignal(0)
   const [drag, setDrag] = createSignal<{ active: boolean; width: number }>({ active: false, width: 0 })
   const [splitWidth, setSplitWidth] = createSignal(0)
   const [clipboard, setClipboard] = createSignal<string>()
   const [treeHidden, setTreeHidden] = createSignal(false)
   const positions = new Map<string, { scroll?: number; line?: number; column?: number }>()
-  const [statusTimer, setStatusTimer] = createSignal<ReturnType<typeof setTimeout>>()
   createEffect(() => {
     const value = status()
     if (!value) return
-    const previous = statusTimer()
-    if (previous) clearTimeout(previous)
-    setStatusTimer(setTimeout(() => setStatus(undefined), 6000))
+    if (statusTimer) clearTimeout(statusTimer)
+    statusTimer = setTimeout(() => setStatus(undefined), 6000)
+  })
+  onCleanup(() => {
+    if (statusTimer) clearTimeout(statusTimer)
   })
   let searchInput: InputRenderable | undefined
   let commitInput: InputRenderable | undefined
@@ -770,6 +772,12 @@ export function Browser(props: {
     setFocus("editor")
   }
 
+  function toggleWrap() {
+    void settings.update((draft) => {
+      draft.wrap = !draft.wrap
+    })
+  }
+
   function toggleMarkdown() {
     const current = doc()
     if (!current?.markdown) return
@@ -1218,6 +1226,7 @@ export function Browser(props: {
     { id: "file-browser.tab.prev", title: "Previous tab", group: "Files", bind: "ctrl+pageup,ctrl+left", enabled: () => !inputFocused() && !composing(), run: () => setActive((value) => Math.max(0, value - 1)) },
     { id: "file-browser.edit", title: "Toggle preview/editor", group: "Files", bind: "e", enabled: () => !inputFocused() && !composing(), run: toggleEdit },
     { id: "file-browser.markdown", title: "Toggle Markdown/source", group: "Files", bind: "m", enabled: () => !inputFocused() && !composing(), run: toggleMarkdown },
+    { id: "file-browser.wrap", title: "Toggle line wrap", group: "Files", bind: "w", palette: true, enabled: () => !inputFocused() && !composing(), run: toggleWrap },
     { id: "file-browser.reload", title: "Reload", group: "Files", bind: "r", enabled: () => !inputFocused() && !composing(), run: () => void refresh() },
     { id: "file-browser.hidden", title: "Toggle hidden files", group: "Files", bind: "h", enabled: () => !inputFocused() && !composing(), run: () => void settings.update((draft) => { draft.hidden = !draft.hidden }).then(refreshTree) },
     {
@@ -2027,6 +2036,7 @@ export function Browser(props: {
                     }}
                     onText={(text) => updateDoc(doc()!, text)}
                     onSave={() => void save()}
+                    onToggleWrap={toggleWrap}
                     onCursor={() => {}}
                     onLeave={() => setFocus("explorer")}
                     onKey={editorKey}
@@ -2158,7 +2168,7 @@ export function Browser(props: {
               : focus() === "changes"
                 ? "a stage · u unstage · d discard · c commit · l pull · p push · g history · b branches"
                 : focus() === "editor"
-                  ? "e edit · ctrl+s save · ctrl+w close · ctrl+←/→ tabs · m markdown · F1 help"
+                  ? "e edit · ctrl+s save · ctrl+w close · ctrl+←/→ tabs · m markdown · w wrap · F1 help"
                   : "↑↓ move · enter open · right click actions · tab pane · ctrl+f search · F6 tree · F2 prefs · F1 help")}
         </text>
         <text fg={theme.text.muted} wrapMode="none">

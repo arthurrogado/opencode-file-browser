@@ -178,6 +178,10 @@ send Enter
 sleep 1.5
 if [ -f "$FIX/created.txt" ] || [ -f "$FIX/src/created.txt" ]; then say "PASS  context menu created the file"; pass=$((pass + 1)); else say "FAIL  context menu created the file"; fail=$((fail + 1)); fi
 expect "created file appears in the tree" "created.txt"
+# Creating a file opens it in the editor; go back to the explorer before
+# checking its footer and context menu.
+send S-Tab
+sleep 0.4
 expect "footer keeps the shortcuts while a status is shown" "↑↓ move"
 
 say "== file context menu offers copy and move"

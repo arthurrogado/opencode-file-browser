@@ -142,6 +142,7 @@ export function Browser(props) {
   const [composing, setComposing] = createSignal(false);
   const [inputFocus, setInputFocus] = createSignal(false);
   const [status, setStatus] = createSignal();
+  let statusTimer;
   const [pendingLine, setPendingLine] = createSignal(0);
   const [drag, setDrag] = createSignal({
     active: false,
@@ -151,13 +152,14 @@ export function Browser(props) {
   const [clipboard, setClipboard] = createSignal();
   const [treeHidden, setTreeHidden] = createSignal(false);
   const positions = new Map();
-  const [statusTimer, setStatusTimer] = createSignal();
   createEffect(() => {
     const value = status();
     if (!value) return;
-    const previous = statusTimer();
-    if (previous) clearTimeout(previous);
-    setStatusTimer(setTimeout(() => setStatus(undefined), 6000));
+    if (statusTimer) clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => setStatus(undefined), 6000);
+  });
+  onCleanup(() => {
+    if (statusTimer) clearTimeout(statusTimer);
   });
   let searchInput;
   let commitInput;
@@ -830,6 +832,11 @@ export function Browser(props) {
       [current.path]: false
     }));
     setFocus("editor");
+  }
+  function toggleWrap() {
+    void settings.update(draft => {
+      draft.wrap = !draft.wrap;
+    });
   }
   function toggleMarkdown() {
     const current = doc();
@@ -1526,6 +1533,14 @@ export function Browser(props) {
     bind: "m",
     enabled: () => !inputFocused() && !composing(),
     run: toggleMarkdown
+  }, {
+    id: "file-browser.wrap",
+    title: "Toggle line wrap",
+    group: "Files",
+    bind: "w",
+    palette: true,
+    enabled: () => !inputFocused() && !composing(),
+    run: toggleWrap
   }, {
     id: "file-browser.reload",
     title: "Reload",
@@ -2795,6 +2810,7 @@ export function Browser(props) {
                   },
                   onText: text => updateDoc(doc(), text),
                   onSave: () => void save(),
+                  onToggleWrap: toggleWrap,
                   onCursor: () => {},
                   onLeave: () => setFocus("explorer"),
                   onKey: editorKey,
@@ -3054,7 +3070,7 @@ export function Browser(props) {
     _$setProp(_el$84, "flexGrow", 1);
     _$insert(_el$84, (() => {
       var _c$5 = _$memo(() => !!typing());
-      return () => _c$5() ? "typing · ctrl+s save · ctrl+←/→ tabs · esc leaves · F4 preview · F1 help" : _$memo(() => focus() === "changes")() ? "a stage · u unstage · d discard · c commit · l pull · p push · g history · b branches" : focus() === "editor" ? "e edit · ctrl+s save · ctrl+w close · ctrl+←/→ tabs · m markdown · F1 help" : "↑↓ move · enter open · right click actions · tab pane · ctrl+f search · F6 tree · F2 prefs · F1 help";
+      return () => _c$5() ? "typing · ctrl+s save · ctrl+←/→ tabs · esc leaves · F4 preview · F1 help" : _$memo(() => focus() === "changes")() ? "a stage · u unstage · d discard · c commit · l pull · p push · g history · b branches" : focus() === "editor" ? "e edit · ctrl+s save · ctrl+w close · ctrl+←/→ tabs · m markdown · w wrap · F1 help" : "↑↓ move · enter open · right click actions · tab pane · ctrl+f search · F6 tree · F2 prefs · F1 help";
     })());
     _$setProp(_el$85, "wrapMode", "none");
     _$insert(_el$85, (() => {
