@@ -6,13 +6,44 @@ import { createElement as _$createElement } from "@opentui/solid";
 /** @jsxImportSource @opentui/solid */
 
 import { Plugin } from "@opencode/plugin/tui";
-import { Show } from "solid-js";
+import { onCleanup, Show } from "solid-js";
 import { useTerminalDimensions } from "@opentui/solid";
 import path from "node:path";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Browser, ROUTE, registerBrowserLayers } from "./browser.js";
+import { fileLinkTarget, installFileLinks } from "./lib/links.js";
+
+/** Directory that relative file links should resolve against. */
+function activeDirectory(context) {
+  const session = sessionID => sessionID ? context.data.session.get(sessionID)?.location?.directory : undefined;
+  const route = context.ui.router.current();
+  if (route.type === "session") {
+    const directory = session(route.sessionID);
+    if (directory) return directory;
+  }
+  if (route.type === "plugin" && route.name === ROUTE) {
+    const directory = route.data?.directory;
+    if (typeof directory === "string" && directory) return directory;
+    const directoryFromSession = session(route.data?.sessionID);
+    if (directoryFromSession) return directoryFromSession;
+  }
+  const panel = context.ui.panel.current();
+  if (panel?.name === ROUTE) {
+    const directory = session(panel.sessionID);
+    if (directory) return directory;
+  }
+  return context.location?.directory ?? context.data.location.default().directory;
+}
+const isFileOrDirectory = candidate => {
+  try {
+    const info = statSync(candidate);
+    return info.isFile() || info.isDirectory();
+  } catch {
+    return false;
+  }
+};
 function BrowserRoute(props) {
   const dimensions = useTerminalDimensions();
   const location = () => props.data?.directory ? {
@@ -118,6 +149,19 @@ function Commands(props) {
     });
     ensureOpen();
   };
+
+  // Markdown and transcript links that point at a real file open here instead
+  // of failing with "Only http and https links can be opened in the browser".
+  onCleanup(installFileLinks(props.context.renderer, href => {
+    const target = fileLinkTarget(href, activeDirectory(props.context), isFileOrDirectory);
+    if (!target) return false;
+    void updatePending(draft => {
+      draft.path = target.path;
+      draft.seq += 1;
+    });
+    ensureOpen();
+    return true;
+  }));
   const pluginRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const update = async () => {
     if (!existsSync(path.join(pluginRoot, ".git"))) {

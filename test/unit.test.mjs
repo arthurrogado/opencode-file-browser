@@ -4,8 +4,10 @@
 // modules, so they cover exactly what ships.
 import test from "node:test"
 import assert from "node:assert/strict"
+import { homedir } from "node:os"
 
 const { navigateRows, upTarget, collapseTarget, isNavigate } = await import("../dist/lib/navigation.js")
+const { fileLinkTarget, installFileLinks } = await import("../dist/lib/links.js")
 
 const entries = [
   { path: "src/app.ts", type: "file" },
@@ -65,4 +67,82 @@ test("only the navigate value enables navigation mode", () => {
   assert.equal(isNavigate("expand"), false)
   assert.equal(isNavigate("collapsed"), false)
   assert.equal(isNavigate("all"), false)
+})
+
+// --- file links from Markdown/transcripts ----------------------------------
+
+const base = "/work/project"
+const files = new Set([
+  "/work/project/wiki/pages/a.md",
+  "/work/project/space name.md",
+  "/work/outside.md",
+  `${homedir()}/notes.md`,
+])
+const exists = (candidate) => files.has(candidate)
+
+test("fileLinkTarget resolves a project-relative link", () => {
+  assert.deepEqual(fileLinkTarget("wiki/pages/a.md", base, exists), { path: "/work/project/wiki/pages/a.md" })
+})
+
+test("fileLinkTarget resolves ./ and ../ and absolute paths", () => {
+  assert.deepEqual(fileLinkTarget("./space name.md", base, exists), { path: "/work/project/space name.md" })
+  assert.deepEqual(fileLinkTarget("../outside.md", base, exists), { path: "/work/outside.md" })
+  assert.deepEqual(fileLinkTarget("/work/project/wiki/pages/a.md", base, exists), { path: "/work/project/wiki/pages/a.md" })
+})
+
+test("fileLinkTarget decodes URL escapes and drops fragments and queries", () => {
+  assert.deepEqual(fileLinkTarget("space%20name.md", base, exists), { path: "/work/project/space name.md" })
+  assert.deepEqual(fileLinkTarget("wiki/pages/a.md#usage", base, exists), { path: "/work/project/wiki/pages/a.md" })
+  assert.deepEqual(fileLinkTarget("wiki/pages/a.md?plain=1", base, exists), { path: "/work/project/wiki/pages/a.md" })
+})
+
+test("fileLinkTarget expands the home directory", () => {
+  const target = fileLinkTarget("~/notes.md", base, exists)
+  assert.deepEqual(target, { path: `${homedir()}/notes.md` })
+})
+
+test("fileLinkTarget accepts file:// URLs", () => {
+  assert.deepEqual(fileLinkTarget("file:///work/project/wiki/pages/a.md", base, exists), {
+    path: "/work/project/wiki/pages/a.md",
+  })
+})
+
+test("fileLinkTarget leaves web and unknown links alone", () => {
+  assert.equal(fileLinkTarget("https://example.com/a.md", base, exists), undefined)
+  assert.equal(fileLinkTarget("mailto:someone@example.com", base, exists), undefined)
+  assert.equal(fileLinkTarget("missing.md", base, exists), undefined)
+  assert.equal(fileLinkTarget("#section", base, exists), undefined)
+  assert.equal(fileLinkTarget("   ", base, exists), undefined)
+})
+
+test("installFileLinks consumes only links the handler accepts", () => {
+  const seen = []
+  const renderer = { getLinkAt: () => "wiki/pages/a.md" }
+  const stop = installFileLinks(renderer, (href) => {
+    seen.push(href)
+    return href === "wiki/pages/a.md"
+  })
+  assert.equal(renderer.getLinkAt(1, 2), null)
+  assert.deepEqual(seen, ["wiki/pages/a.md"])
+  stop()
+  assert.equal(renderer.getLinkAt(1, 2), "wiki/pages/a.md")
+})
+
+test("installFileLinks passes through links the handler rejects or throws on", () => {
+  const renderer = { getLinkAt: () => "https://example.com" }
+  const stop = installFileLinks(renderer, () => {
+    throw new Error("boom")
+  })
+  assert.equal(renderer.getLinkAt(0, 0), "https://example.com")
+  stop()
+})
+
+test("installFileLinks lets a newer wrapper win when an older one is cleaned up", () => {
+  const renderer = { getLinkAt: () => "a.md" }
+  const stopOld = installFileLinks(renderer, () => true)
+  const stopNew = installFileLinks(renderer, () => true)
+  stopOld()
+  assert.equal(renderer.getLinkAt(0, 0), null)
+  stopNew()
+  assert.equal(renderer.getLinkAt(0, 0), "a.md")
 })

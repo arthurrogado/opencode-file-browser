@@ -39,6 +39,9 @@ For local development point that entry at a checkout instead:
   editor focused) for **Reveal in the file tree**, which expands the folders
   and selects the file — or enters its folder in navigate mode. `F10` in the
   explorer opens the item menu from the keyboard.
+- **Links to files** — click a relative link in a Markdown preview, or in the
+  chat transcript, and the file opens here. Absolute paths, `~`, `file://` URLs,
+  `#fragments` and `%20` escapes work; `http(s)` links still go to the browser.
 - **Preferences** — `F2`: simple mode, line numbers, wrap, folder behaviour,
   panel preview, changes panel, hidden files, mouse, search target,
   case-sensitive search and confirmation prompts.
@@ -82,7 +85,8 @@ While the changes panel is focused: `a` stage, `u` unstage, `d` discard,
 `b` branches, `R` refresh.
 
 Mouse: click to open, click tabs to switch, middle click to close, wheel to
-scroll, drag the divider to resize, right click for actions.
+scroll, drag the divider to resize, right click for actions. A link to a local
+file opens it in a tab, in the preview or in the transcript.
 
 ## Limits
 
@@ -102,6 +106,7 @@ npm run bundle        # src/**/*.tsx -> dist/**/*.js
 npm run test:unit     # navigation rules (fast, no TUI)
 ./test/e2e.sh         # 32 assertions in a real TUI (tmux + git fixture)
 ./test/e2e-extra.sh   # 13 more: colours, help, hidden files, paths, menus, navigate
+./test/e2e-links.sh   # click a relative Markdown link and open the target here
 ```
 
 `dist/` is committed: OpenCode loads the pre-compiled entrypoint.
