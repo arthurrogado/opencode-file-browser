@@ -28,6 +28,7 @@ For local development point that entry at a checkout instead:
 
 - **Explorer** — expand folders in place or navigate into them (file-manager
   style), search by name or content, hidden files, branch and change count.
+  Hover a name that does not fit and it scrolls so you can read all of it.
 - **Editor** — tabs, line numbers, syntax colours while editing, `Enter` for a
   new line, `Ctrl+F` to find inside the file, `Ctrl+S` to save, scrollbar and
   mouse cursor placement.
@@ -85,8 +86,9 @@ While the changes panel is focused: `a` stage, `u` unstage, `d` discard,
 `b` branches, `R` refresh.
 
 Mouse: click to open, click tabs to switch, middle click to close, wheel to
-scroll, drag the divider to resize, right click for actions. A link to a local
-file opens it in a tab, in the preview or in the transcript.
+scroll, drag the divider to resize, right click for actions. Hover a truncated
+explorer name to scroll it. A link to a local file opens it in a tab, in the
+preview or in the transcript.
 
 ## Limits
 
@@ -107,6 +109,7 @@ npm run test:unit     # navigation rules (fast, no TUI)
 ./test/e2e.sh         # 32 assertions in a real TUI (tmux + git fixture)
 ./test/e2e-extra.sh   # 13 more: colours, help, hidden files, paths, menus, navigate
 ./test/e2e-links.sh   # click a relative Markdown link and open the target here
+./test/e2e-marquee.sh # hover a truncated explorer name and read it scrolling
 ```
 
 `dist/` is committed: OpenCode loads the pre-compiled entrypoint.

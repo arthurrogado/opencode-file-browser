@@ -31,6 +31,7 @@ import { searchContent, type ContentHit } from "./lib/search.js"
 import * as git from "./lib/git.js"
 import { EditorView, isDirty, type Doc } from "./ui/editor.js"
 import { SettingsDialog } from "./ui/settings.js"
+import { MarqueeText } from "./ui/marquee.js"
 
 export const ROUTE = "file-browser"
 
@@ -1628,6 +1629,16 @@ export function Browser(props: {
     const [hovered, setHovered] = createSignal(false)
     const icon = () => iconFor(rowProps.row, theme)
     const isOpen = () => rowProps.row.type === "directory" && expanded().includes(rowProps.row.path)
+    const label = () =>
+      rowProps.row.parent
+        ? ".."
+        : rowProps.row.type === "hit"
+          ? `${rowProps.row.path}:${rowProps.row.line}`
+          : `${basename(rowProps.row.path)}${rowProps.row.type === "directory" ? "/" : ""}`
+    // Explorer width minus border, scrollbar, the row's left padding and the
+    // icon. The right padding sits under the scrollbar.
+    const labelWidth = () =>
+      Math.max(1, explorerWidth() - (docked() ? 0 : 2) - 1 - (1 + rowProps.row.depth * 2) - 2)
     return (
       <box
         flexDirection="row"
@@ -1671,7 +1682,10 @@ export function Browser(props: {
                   : "▸ "
               : `${icon().glyph} `}
         </text>
-        <text
+        <MarqueeText
+          text={label()}
+          width={labelWidth()}
+          active={hovered() && rowProps.row.type !== "hit"}
           fg={
             rowProps.position === index() && focus() === "explorer"
               ? theme.text.action.primary.selected
@@ -1679,16 +1693,7 @@ export function Browser(props: {
                 ? theme.text.action.secondary.base
                 : theme.text.base
           }
-          wrapMode="none"
-          truncate
-          flexShrink={0}
-        >
-          {rowProps.row.parent
-            ? ".."
-            : rowProps.row.type === "hit"
-              ? `${rowProps.row.path}:${rowProps.row.line}`
-              : `${basename(rowProps.row.path)}${rowProps.row.type === "directory" ? "/" : ""}`}
-        </text>
+        />
         <Show when={rowProps.row.type === "hit"}>
           <box paddingLeft={1} minWidth={0} flexGrow={1}>
             <text fg={theme.text.muted} wrapMode="none" truncate>

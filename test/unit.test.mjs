@@ -8,6 +8,7 @@ import { homedir } from "node:os"
 
 const { navigateRows, upTarget, collapseTarget, isNavigate } = await import("../dist/lib/navigation.js")
 const { fileLinkTarget, installFileLinks } = await import("../dist/lib/links.js")
+const { textWidth, marqueeOverflows, marqueeFrame } = await import("../dist/lib/marquee.js")
 
 const entries = [
   { path: "src/app.ts", type: "file" },
@@ -145,4 +146,34 @@ test("installFileLinks lets a newer wrapper win when an older one is cleaned up"
   assert.equal(renderer.getLinkAt(0, 0), null)
   stopNew()
   assert.equal(renderer.getLinkAt(0, 0), "a.md")
+})
+
+// --- marquee label on hover ------------------------------------------------
+
+test("textWidth counts wide characters and emoji as two cells", () => {
+  assert.equal(textWidth("pasta/"), 6)
+  assert.equal(textWidth("名前"), 4)
+  assert.equal(textWidth("🎉"), 2)
+})
+
+test("marqueeOverflows compares the text width with the column", () => {
+  assert.equal(marqueeOverflows("abcdef", 6), false)
+  assert.equal(marqueeOverflows("abcdef", 5), true)
+  assert.equal(marqueeOverflows("名前", 3), true)
+  assert.equal(marqueeOverflows("abcdef", 0), false)
+})
+
+test("marqueeFrame returns the prefix before it starts moving", () => {
+  assert.equal(marqueeFrame("abcdef", 4, 0), "abcd")
+  assert.equal(marqueeFrame("abcdef", 0, 0), "")
+})
+
+test("marqueeFrame walks the text by cells", () => {
+  assert.equal(marqueeFrame("abcdef", 4, 2), "cdef")
+  assert.equal(marqueeFrame("abcdef", 4, 4), "ef ·")
+})
+
+test("marqueeFrame never splits a wide character", () => {
+  assert.equal(marqueeFrame("名前", 3, 0), "名")
+  assert.equal(marqueeFrame("名前", 3, 2), "前 ")
 })

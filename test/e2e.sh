@@ -195,7 +195,7 @@ sleep 1.2
 refute "browser closed" "Explorer"
 send C-x f
 sleep 2.5
-expect "tabs restored after reopening" "app.ts×"
+expect "tabs restored after reopening" "app.ts ×"
 expect "document content restored" "export const greeting"
 
 say "== diff view for a modified file"

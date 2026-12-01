@@ -20,6 +20,7 @@ import { searchContent } from "./lib/search.js";
 import * as git from "./lib/git.js";
 import { EditorView, isDirty } from "./ui/editor.js";
 import { SettingsDialog } from "./ui/settings.js";
+import { MarqueeText } from "./ui/marquee.js";
 export const ROUTE = "file-browser";
 const [controller, setController] = createSignal();
 
@@ -2025,12 +2026,14 @@ export function Browser(props) {
     const [hovered, setHovered] = createSignal(false);
     const icon = () => iconFor(rowProps.row, theme);
     const isOpen = () => rowProps.row.type === "directory" && expanded().includes(rowProps.row.path);
+    const label = () => rowProps.row.parent ? ".." : rowProps.row.type === "hit" ? `${rowProps.row.path}:${rowProps.row.line}` : `${basename(rowProps.row.path)}${rowProps.row.type === "directory" ? "/" : ""}`;
+    // Explorer width minus border, scrollbar, the row's left padding and the
+    // icon. The right padding sits under the scrollbar.
+    const labelWidth = () => Math.max(1, explorerWidth() - (docked() ? 0 : 2) - 1 - (1 + rowProps.row.depth * 2) - 2);
     return (() => {
       var _el$13 = _$createElement("box"),
-        _el$14 = _$createElement("text"),
-        _el$15 = _$createElement("text");
+        _el$14 = _$createElement("text");
       _$insertNode(_el$13, _el$14);
-      _$insertNode(_el$13, _el$15);
       _$setProp(_el$13, "flexDirection", "row");
       _$setProp(_el$13, "height", 1);
       _$setProp(_el$13, "flexShrink", 0);
@@ -2059,229 +2062,233 @@ export function Browser(props) {
         var _c$ = _$memo(() => !!rowProps.row.parent);
         return () => _c$() ? "↰ " : _$memo(() => rowProps.row.type === "directory")() ? _$memo(() => !!navigate())() ? "▸ " : isOpen() ? "▾ " : "▸ " : `${icon().glyph} `;
       })());
-      _$setProp(_el$15, "wrapMode", "none");
-      _$setProp(_el$15, "truncate", true);
-      _$setProp(_el$15, "flexShrink", 0);
-      _$insert(_el$15, (() => {
-        var _c$2 = _$memo(() => !!rowProps.row.parent);
-        return () => _c$2() ? ".." : _$memo(() => rowProps.row.type === "hit")() ? `${rowProps.row.path}:${rowProps.row.line}` : `${basename(rowProps.row.path)}${rowProps.row.type === "directory" ? "/" : ""}`;
-      })());
+      _$insert(_el$13, _$createComponent(MarqueeText, {
+        get text() {
+          return label();
+        },
+        get width() {
+          return labelWidth();
+        },
+        get active() {
+          return _$memo(() => !!hovered())() && rowProps.row.type !== "hit";
+        },
+        get fg() {
+          return _$memo(() => !!(rowProps.position === index() && focus() === "explorer"))() ? theme.text.action.primary.selected : _$memo(() => rowProps.row.type === "directory")() ? theme.text.action.secondary.base : theme.text.base;
+        }
+      }), null);
       _$insert(_el$13, _$createComponent(Show, {
         get when() {
           return rowProps.row.type === "hit";
         },
         get children() {
-          var _el$16 = _$createElement("box"),
-            _el$17 = _$createElement("text");
-          _$insertNode(_el$16, _el$17);
-          _$setProp(_el$16, "paddingLeft", 1);
-          _$setProp(_el$16, "minWidth", 0);
-          _$setProp(_el$16, "flexGrow", 1);
-          _$setProp(_el$17, "wrapMode", "none");
-          _$setProp(_el$17, "truncate", true);
-          _$insert(_el$17, () => rowProps.row.preview);
-          _$effect(_$p => _$setProp(_el$17, "fg", theme.text.muted, _$p));
-          return _el$16;
+          var _el$15 = _$createElement("box"),
+            _el$16 = _$createElement("text");
+          _$insertNode(_el$15, _el$16);
+          _$setProp(_el$15, "paddingLeft", 1);
+          _$setProp(_el$15, "minWidth", 0);
+          _$setProp(_el$15, "flexGrow", 1);
+          _$setProp(_el$16, "wrapMode", "none");
+          _$setProp(_el$16, "truncate", true);
+          _$insert(_el$16, () => rowProps.row.preview);
+          _$effect(_$p => _$setProp(_el$16, "fg", theme.text.muted, _$p));
+          return _el$15;
         }
       }), null);
       _$effect(_p$ => {
         var _v$0 = 1 + rowProps.row.depth * 2,
           _v$1 = rowProps.position === index() && focus() === "explorer" ? theme.background.raised.max : hovered() ? theme.background.raised.high : surface(),
-          _v$10 = icon().color,
-          _v$11 = rowProps.position === index() && focus() === "explorer" ? theme.text.action.primary.selected : rowProps.row.type === "directory" ? theme.text.action.secondary.base : theme.text.base;
+          _v$10 = icon().color;
         _v$0 !== _p$.e && (_p$.e = _$setProp(_el$13, "paddingLeft", _v$0, _p$.e));
         _v$1 !== _p$.t && (_p$.t = _$setProp(_el$13, "backgroundColor", _v$1, _p$.t));
         _v$10 !== _p$.a && (_p$.a = _$setProp(_el$14, "fg", _v$10, _p$.a));
-        _v$11 !== _p$.o && (_p$.o = _$setProp(_el$15, "fg", _v$11, _p$.o));
         return _p$;
       }, {
         e: undefined,
         t: undefined,
-        a: undefined,
-        o: undefined
+        a: undefined
       });
       return _el$13;
     })();
   };
   const ChangeRow = changeProps => (() => {
-    var _el$18 = _$createElement("box"),
-      _el$19 = _$createElement("text"),
-      _el$20 = _$createTextNode(` `),
-      _el$21 = _$createElement("text");
-    _$insertNode(_el$18, _el$19);
-    _$insertNode(_el$18, _el$21);
-    _$setProp(_el$18, "flexDirection", "row");
-    _$setProp(_el$18, "height", 1);
-    _$setProp(_el$18, "paddingLeft", 1);
-    _$setProp(_el$18, "paddingRight", 1);
-    _$setProp(_el$18, "onMouseOver", () => setHoveredChange(changeProps.position));
-    _$setProp(_el$18, "onMouseOut", () => setHoveredChange(-1));
-    _$setProp(_el$18, "onMouseUp", event => {
+    var _el$17 = _$createElement("box"),
+      _el$18 = _$createElement("text"),
+      _el$19 = _$createTextNode(` `),
+      _el$20 = _$createElement("text");
+    _$insertNode(_el$17, _el$18);
+    _$insertNode(_el$17, _el$20);
+    _$setProp(_el$17, "flexDirection", "row");
+    _$setProp(_el$17, "height", 1);
+    _$setProp(_el$17, "paddingLeft", 1);
+    _$setProp(_el$17, "paddingRight", 1);
+    _$setProp(_el$17, "onMouseOver", () => setHoveredChange(changeProps.position));
+    _$setProp(_el$17, "onMouseOut", () => setHoveredChange(-1));
+    _$setProp(_el$17, "onMouseUp", event => {
       if (!options().mouse || event.button !== MouseButton.LEFT) return;
       event.stopPropagation();
       setFocus("changes");
       setChangeIndex(changeProps.position);
       void openDiff(changeProps.change);
     });
-    _$insertNode(_el$19, _el$20);
-    _$setProp(_el$19, "wrapMode", "none");
-    _$insert(_el$19, () => CHANGE_LETTER[changeProps.change.status] ?? "M", _el$20);
-    _$setProp(_el$21, "wrapMode", "none");
-    _$setProp(_el$21, "truncate", true);
-    _$setProp(_el$21, "flexGrow", 1);
-    _$insert(_el$21, () => changeProps.change.path);
-    _$insert(_el$18, _$createComponent(Show, {
+    _$insertNode(_el$18, _el$19);
+    _$setProp(_el$18, "wrapMode", "none");
+    _$insert(_el$18, () => CHANGE_LETTER[changeProps.change.status] ?? "M", _el$19);
+    _$setProp(_el$20, "wrapMode", "none");
+    _$setProp(_el$20, "truncate", true);
+    _$setProp(_el$20, "flexGrow", 1);
+    _$insert(_el$20, () => changeProps.change.path);
+    _$insert(_el$17, _$createComponent(Show, {
       get when() {
         return changeProps.change.staged;
       },
       get children() {
-        var _el$22 = _$createElement("text");
-        _$insertNode(_el$22, _$createTextNode(`staged`));
-        _$setProp(_el$22, "wrapMode", "none");
-        _$effect(_$p => _$setProp(_el$22, "fg", theme.text.muted, _$p));
-        return _el$22;
+        var _el$21 = _$createElement("text");
+        _$insertNode(_el$21, _$createTextNode(`staged`));
+        _$setProp(_el$21, "wrapMode", "none");
+        _$effect(_$p => _$setProp(_el$21, "fg", theme.text.muted, _$p));
+        return _el$21;
       }
     }), null);
     _$effect(_p$ => {
-      var _v$12 = changeProps.position === changeIndex() && focus() === "changes" ? theme.background.raised.max : hoveredChange() === changeProps.position ? theme.background.raised.high : surface(),
-        _v$13 = changeProps.change.status === "deleted" ? theme.text.feedback.error.base : changeProps.change.status === "added" || changeProps.change.status === "untracked" ? theme.text.feedback.success.base : theme.text.feedback.warning.base,
-        _v$14 = theme.text.base;
-      _v$12 !== _p$.e && (_p$.e = _$setProp(_el$18, "backgroundColor", _v$12, _p$.e));
-      _v$13 !== _p$.t && (_p$.t = _$setProp(_el$19, "fg", _v$13, _p$.t));
-      _v$14 !== _p$.a && (_p$.a = _$setProp(_el$21, "fg", _v$14, _p$.a));
+      var _v$11 = changeProps.position === changeIndex() && focus() === "changes" ? theme.background.raised.max : hoveredChange() === changeProps.position ? theme.background.raised.high : surface(),
+        _v$12 = changeProps.change.status === "deleted" ? theme.text.feedback.error.base : changeProps.change.status === "added" || changeProps.change.status === "untracked" ? theme.text.feedback.success.base : theme.text.feedback.warning.base,
+        _v$13 = theme.text.base;
+      _v$11 !== _p$.e && (_p$.e = _$setProp(_el$17, "backgroundColor", _v$11, _p$.e));
+      _v$12 !== _p$.t && (_p$.t = _$setProp(_el$18, "fg", _v$12, _p$.t));
+      _v$13 !== _p$.a && (_p$.a = _$setProp(_el$20, "fg", _v$13, _p$.a));
       return _p$;
     }, {
       e: undefined,
       t: undefined,
       a: undefined
     });
-    return _el$18;
+    return _el$17;
   })();
   const [hoveredChange, setHoveredChange] = createSignal(-1);
   const contentWidth = () => width() - explorerWidth() - (showChanges() ? 34 : 0);
   return (() => {
-    var _el$24 = _$createElement("box"),
-      _el$25 = _$createElement("box"),
-      _el$26 = _$createElement("text"),
-      _el$28 = _$createElement("text"),
-      _el$30 = _$createElement("text"),
-      _el$31 = _$createElement("box"),
-      _el$84 = _$createElement("box"),
-      _el$85 = _$createElement("text"),
-      _el$86 = _$createElement("text");
+    var _el$23 = _$createElement("box"),
+      _el$24 = _$createElement("box"),
+      _el$25 = _$createElement("text"),
+      _el$27 = _$createElement("text"),
+      _el$29 = _$createElement("text"),
+      _el$30 = _$createElement("box"),
+      _el$83 = _$createElement("box"),
+      _el$84 = _$createElement("text"),
+      _el$85 = _$createElement("text");
+    _$insertNode(_el$23, _el$24);
+    _$insertNode(_el$23, _el$30);
+    _$insertNode(_el$23, _el$83);
+    _$setProp(_el$23, "width", "100%");
+    _$setProp(_el$23, "height", "100%");
+    _$setProp(_el$23, "flexDirection", "column");
     _$insertNode(_el$24, _el$25);
-    _$insertNode(_el$24, _el$31);
-    _$insertNode(_el$24, _el$84);
-    _$setProp(_el$24, "width", "100%");
-    _$setProp(_el$24, "height", "100%");
-    _$setProp(_el$24, "flexDirection", "column");
-    _$insertNode(_el$25, _el$26);
-    _$insertNode(_el$25, _el$28);
-    _$insertNode(_el$25, _el$30);
-    _$setProp(_el$25, "height", 1);
-    _$setProp(_el$25, "flexShrink", 0);
-    _$setProp(_el$25, "paddingRight", 2);
-    _$setProp(_el$25, "flexDirection", "row");
-    _$setProp(_el$25, "gap", 1);
-    _$insertNode(_el$26, _$createTextNode(`files`));
-    _$setProp(_el$26, "wrapMode", "none");
-    _$setProp(_el$28, "wrapMode", "none");
-    _$setProp(_el$28, "truncate", true);
-    _$setProp(_el$28, "flexGrow", 1);
-    _$setProp(_el$28, "minWidth", 0);
-    _$setProp(_el$28, "onMouseUp", event => {
+    _$insertNode(_el$24, _el$27);
+    _$insertNode(_el$24, _el$29);
+    _$setProp(_el$24, "height", 1);
+    _$setProp(_el$24, "flexShrink", 0);
+    _$setProp(_el$24, "paddingRight", 2);
+    _$setProp(_el$24, "flexDirection", "row");
+    _$setProp(_el$24, "gap", 1);
+    _$insertNode(_el$25, _$createTextNode(`files`));
+    _$setProp(_el$25, "wrapMode", "none");
+    _$setProp(_el$27, "wrapMode", "none");
+    _$setProp(_el$27, "truncate", true);
+    _$setProp(_el$27, "flexGrow", 1);
+    _$setProp(_el$27, "minWidth", 0);
+    _$setProp(_el$27, "onMouseUp", event => {
       if (!options().mouse || event.button !== MouseButton.LEFT) return;
       if (!navigate() || !navRoot()) return;
       event.stopPropagation?.();
       void goUp();
     });
-    _$insert(_el$28, () => context.ui.format.path(props.location().directory), null);
-    _$insert(_el$28, (() => {
-      var _c$3 = _$memo(() => !!navRoot());
-      return () => _c$3() ? `/${navRoot()}` : "";
+    _$insert(_el$27, () => context.ui.format.path(props.location().directory), null);
+    _$insert(_el$27, (() => {
+      var _c$2 = _$memo(() => !!navRoot());
+      return () => _c$2() ? `/${navRoot()}` : "";
     })(), null);
-    _$insert(_el$25, _$createComponent(Show, {
+    _$insert(_el$24, _$createComponent(Show, {
       get when() {
         return branch();
       },
       get children() {
-        var _el$29 = _$createElement("text");
-        _$setProp(_el$29, "wrapMode", "none");
-        _$insert(_el$29, branch);
-        _$effect(_$p => _$setProp(_el$29, "fg", theme.text.muted, _$p));
-        return _el$29;
+        var _el$28 = _$createElement("text");
+        _$setProp(_el$28, "wrapMode", "none");
+        _$insert(_el$28, branch);
+        _$effect(_$p => _$setProp(_el$28, "fg", theme.text.muted, _$p));
+        return _el$28;
       }
-    }), _el$30);
-    _$setProp(_el$30, "wrapMode", "none");
-    _$insert(_el$30, headerCount);
-    _$setProp(_el$31, "flexDirection", "row");
-    _$setProp(_el$31, "flexGrow", 1);
-    _$setProp(_el$31, "minHeight", 0);
-    _$insert(_el$31, _$createComponent(Show, {
+    }), _el$29);
+    _$setProp(_el$29, "wrapMode", "none");
+    _$insert(_el$29, headerCount);
+    _$setProp(_el$30, "flexDirection", "row");
+    _$setProp(_el$30, "flexGrow", 1);
+    _$setProp(_el$30, "minHeight", 0);
+    _$insert(_el$30, _$createComponent(Show, {
       get when() {
         return !treeHidden();
       },
       get children() {
-        var _el$32 = _$createElement("box"),
-          _el$33 = _$createElement("box"),
-          _el$34 = _$createElement("text"),
-          _el$36 = _$createElement("text"),
-          _el$37 = _$createTextNode(`[`),
-          _el$38 = _$createTextNode(`]`),
+        var _el$31 = _$createElement("box"),
+          _el$32 = _$createElement("box"),
+          _el$33 = _$createElement("text"),
+          _el$35 = _$createElement("text"),
+          _el$36 = _$createTextNode(`[`),
+          _el$37 = _$createTextNode(`]`),
+          _el$38 = _$createElement("text"),
           _el$39 = _$createElement("text"),
-          _el$40 = _$createElement("text"),
-          _el$42 = _$createElement("box"),
-          _el$43 = _$createElement("input"),
-          _el$44 = _$createElement("scrollbox");
+          _el$41 = _$createElement("box"),
+          _el$42 = _$createElement("input"),
+          _el$43 = _$createElement("scrollbox");
+        _$insertNode(_el$31, _el$32);
+        _$insertNode(_el$31, _el$41);
+        _$insertNode(_el$31, _el$43);
+        _$setProp(_el$31, "flexShrink", 0);
+        _$setProp(_el$31, "minHeight", 0);
+        _$setProp(_el$31, "flexDirection", "column");
         _$insertNode(_el$32, _el$33);
-        _$insertNode(_el$32, _el$42);
-        _$insertNode(_el$32, _el$44);
+        _$insertNode(_el$32, _el$35);
+        _$insertNode(_el$32, _el$38);
+        _$insertNode(_el$32, _el$39);
+        _$setProp(_el$32, "height", 1);
         _$setProp(_el$32, "flexShrink", 0);
-        _$setProp(_el$32, "minHeight", 0);
-        _$setProp(_el$32, "flexDirection", "column");
-        _$insertNode(_el$33, _el$34);
-        _$insertNode(_el$33, _el$36);
-        _$insertNode(_el$33, _el$39);
-        _$insertNode(_el$33, _el$40);
-        _$setProp(_el$33, "height", 1);
-        _$setProp(_el$33, "flexShrink", 0);
-        _$setProp(_el$33, "paddingLeft", 1);
-        _$setProp(_el$33, "paddingRight", 1);
-        _$setProp(_el$33, "flexDirection", "row");
-        _$setProp(_el$33, "gap", 1);
-        _$insertNode(_el$34, _$createTextNode(`Explorer`));
-        _$setProp(_el$34, "wrapMode", "none");
-        _$insertNode(_el$36, _el$37);
-        _$insertNode(_el$36, _el$38);
-        _$setProp(_el$36, "wrapMode", "none");
-        _$setProp(_el$36, "truncate", true);
-        _$setProp(_el$36, "flexGrow", 1);
-        _$insert(_el$36, () => searchMode() === "name" ? "names" : "content", _el$38);
+        _$setProp(_el$32, "paddingLeft", 1);
+        _$setProp(_el$32, "paddingRight", 1);
+        _$setProp(_el$32, "flexDirection", "row");
+        _$setProp(_el$32, "gap", 1);
+        _$insertNode(_el$33, _$createTextNode(`Explorer`));
+        _$setProp(_el$33, "wrapMode", "none");
+        _$insertNode(_el$35, _el$36);
+        _$insertNode(_el$35, _el$37);
+        _$setProp(_el$35, "wrapMode", "none");
+        _$setProp(_el$35, "truncate", true);
+        _$setProp(_el$35, "flexGrow", 1);
+        _$insert(_el$35, () => searchMode() === "name" ? "names" : "content", _el$37);
+        _$setProp(_el$38, "wrapMode", "none");
+        _$insert(_el$38, () => loading() || searching() ? "…" : "");
+        _$insertNode(_el$39, _$createTextNode(`«`));
         _$setProp(_el$39, "wrapMode", "none");
-        _$insert(_el$39, () => loading() || searching() ? "…" : "");
-        _$insertNode(_el$40, _$createTextNode(`«`));
-        _$setProp(_el$40, "wrapMode", "none");
-        _$setProp(_el$40, "selectable", false);
-        _$setProp(_el$40, "onMouseUp", event => {
+        _$setProp(_el$39, "selectable", false);
+        _$setProp(_el$39, "onMouseUp", event => {
           if (!options().mouse || event.button !== MouseButton.LEFT) return;
           event.stopPropagation?.();
           setTreeHidden(true);
           if (focus() === "explorer") setFocus("editor");
         });
-        _$insertNode(_el$42, _el$43);
-        _$setProp(_el$42, "height", 1);
-        _$setProp(_el$42, "flexShrink", 0);
-        _$setProp(_el$42, "paddingLeft", 1);
-        _$setProp(_el$42, "paddingRight", 1);
+        _$insertNode(_el$41, _el$42);
+        _$setProp(_el$41, "height", 1);
+        _$setProp(_el$41, "flexShrink", 0);
+        _$setProp(_el$41, "paddingLeft", 1);
+        _$setProp(_el$41, "paddingRight", 1);
         _$use(element => {
           searchInput = element;
           element.on("focus", () => setInputFocus(true));
           element.on("blur", () => setInputFocus(false));
-        }, _el$43);
-        _$setProp(_el$43, "onInput", value => scheduleSearch(value));
-        _$setProp(_el$43, "on:focus", () => setInputFocus(true));
-        _$setProp(_el$43, "on:blur", () => setInputFocus(false));
-        _$setProp(_el$43, "onKeyDown", event => {
+        }, _el$42);
+        _$setProp(_el$42, "onInput", value => scheduleSearch(value));
+        _$setProp(_el$42, "on:focus", () => setInputFocus(true));
+        _$setProp(_el$42, "on:blur", () => setInputFocus(false));
+        _$setProp(_el$42, "onKeyDown", event => {
           const key = String(event.name ?? event.key ?? "").toLowerCase();
           if (key === "escape") {
             scheduleSearch("");
@@ -2321,50 +2328,50 @@ export function Browser(props) {
             void openRow(row);
           }
         });
-        _$use(element => listScroll = element, _el$44);
-        _$setProp(_el$44, "flexGrow", 1);
-        _$setProp(_el$44, "minHeight", 0);
-        _$setProp(_el$44, "verticalScrollbarOptions", {
+        _$use(element => listScroll = element, _el$43);
+        _$setProp(_el$43, "flexGrow", 1);
+        _$setProp(_el$43, "minHeight", 0);
+        _$setProp(_el$43, "verticalScrollbarOptions", {
           visible: true
         });
-        _$setProp(_el$44, "onMouseUp", event => {
+        _$setProp(_el$43, "onMouseUp", event => {
           if (!options().mouse || event.button !== MouseButton.RIGHT) return;
           event.stopPropagation?.();
           setFocus("explorer");
           void openContext("tree", undefined, navigate() ? navRoot() : "");
         });
-        _$insert(_el$44, _$createComponent(Show, {
+        _$insert(_el$43, _$createComponent(Show, {
           get when() {
             return error();
           },
           get children() {
-            var _el$45 = _$createElement("text");
-            _$setProp(_el$45, "paddingLeft", 1);
-            _$setProp(_el$45, "wrapMode", "word");
-            _$insert(_el$45, error);
-            _$effect(_$p => _$setProp(_el$45, "fg", theme.text.feedback.error.base, _$p));
-            return _el$45;
+            var _el$44 = _$createElement("text");
+            _$setProp(_el$44, "paddingLeft", 1);
+            _$setProp(_el$44, "wrapMode", "word");
+            _$insert(_el$44, error);
+            _$effect(_$p => _$setProp(_el$44, "fg", theme.text.feedback.error.base, _$p));
+            return _el$44;
           }
         }), null);
-        _$insert(_el$44, _$createComponent(Show, {
+        _$insert(_el$43, _$createComponent(Show, {
           get when() {
             return _$memo(() => !!!loading())() && rows().length === 0;
           },
           get children() {
-            var _el$46 = _$createElement("box"),
-              _el$47 = _$createElement("text");
-            _$insertNode(_el$46, _el$47);
-            _$setProp(_el$46, "paddingLeft", 1);
-            _$setProp(_el$47, "wrapMode", "none");
-            _$insert(_el$47, (() => {
-              var _c$4 = _$memo(() => !!query().trim());
-              return () => _c$4() ? "No matches" : navigate() && navRoot() ? "empty folder · ← or .. to go up" : "(empty)";
+            var _el$45 = _$createElement("box"),
+              _el$46 = _$createElement("text");
+            _$insertNode(_el$45, _el$46);
+            _$setProp(_el$45, "paddingLeft", 1);
+            _$setProp(_el$46, "wrapMode", "none");
+            _$insert(_el$46, (() => {
+              var _c$3 = _$memo(() => !!query().trim());
+              return () => _c$3() ? "No matches" : navigate() && navRoot() ? "empty folder · ← or .. to go up" : "(empty)";
             })());
-            _$effect(_$p => _$setProp(_el$47, "fg", theme.text.muted, _$p));
-            return _el$46;
+            _$effect(_$p => _$setProp(_el$46, "fg", theme.text.muted, _$p));
+            return _el$45;
           }
         }), null);
-        _$insert(_el$44, _$createComponent(For, {
+        _$insert(_el$43, _$createComponent(For, {
           get each() {
             return rows();
           },
@@ -2375,73 +2382,73 @@ export function Browser(props) {
             }
           })
         }), null);
-        _$insert(_el$32, _$createComponent(Show, {
+        _$insert(_el$31, _$createComponent(Show, {
           get when() {
             return !simple();
           },
           get children() {
-            var _el$48 = _$createElement("box"),
-              _el$49 = _$createElement("text"),
-              _el$50 = _$createElement("text");
-            _$insertNode(_el$48, _el$49);
-            _$insertNode(_el$48, _el$50);
-            _$setProp(_el$48, "height", 1);
-            _$setProp(_el$48, "flexShrink", 0);
-            _$setProp(_el$48, "paddingLeft", 1);
-            _$setProp(_el$48, "paddingRight", 1);
-            _$setProp(_el$48, "flexDirection", "row");
-            _$setProp(_el$48, "gap", 1);
-            _$setProp(_el$49, "wrapMode", "none");
-            _$setProp(_el$49, "truncate", true);
-            _$setProp(_el$49, "flexGrow", 1);
-            _$insert(_el$49, (() => {
-              var _c$5 = _$memo(() => !!gitState().repo);
-              return () => _c$5() ? `±${gitState().changes.length} changes` : "no repository";
+            var _el$47 = _$createElement("box"),
+              _el$48 = _$createElement("text"),
+              _el$49 = _$createElement("text");
+            _$insertNode(_el$47, _el$48);
+            _$insertNode(_el$47, _el$49);
+            _$setProp(_el$47, "height", 1);
+            _$setProp(_el$47, "flexShrink", 0);
+            _$setProp(_el$47, "paddingLeft", 1);
+            _$setProp(_el$47, "paddingRight", 1);
+            _$setProp(_el$47, "flexDirection", "row");
+            _$setProp(_el$47, "gap", 1);
+            _$setProp(_el$48, "wrapMode", "none");
+            _$setProp(_el$48, "truncate", true);
+            _$setProp(_el$48, "flexGrow", 1);
+            _$insert(_el$48, (() => {
+              var _c$4 = _$memo(() => !!gitState().repo);
+              return () => _c$4() ? `±${gitState().changes.length} changes` : "no repository";
             })());
-            _$insertNode(_el$50, _$createTextNode(`ctrl+e`));
-            _$setProp(_el$50, "wrapMode", "none");
+            _$insertNode(_el$49, _$createTextNode(`ctrl+e`));
+            _$setProp(_el$49, "wrapMode", "none");
             _$effect(_p$ => {
-              var _v$15 = theme.text.muted,
-                _v$16 = theme.text.muted;
-              _v$15 !== _p$.e && (_p$.e = _$setProp(_el$49, "fg", _v$15, _p$.e));
-              _v$16 !== _p$.t && (_p$.t = _$setProp(_el$50, "fg", _v$16, _p$.t));
+              var _v$14 = theme.text.muted,
+                _v$15 = theme.text.muted;
+              _v$14 !== _p$.e && (_p$.e = _$setProp(_el$48, "fg", _v$14, _p$.e));
+              _v$15 !== _p$.t && (_p$.t = _$setProp(_el$49, "fg", _v$15, _p$.t));
               return _p$;
             }, {
               e: undefined,
               t: undefined
             });
-            return _el$48;
+            return _el$47;
           }
         }), null);
         _$effect(_p$ => {
-          var _v$17 = explorerWidth(),
-            _v$18 = surface(),
-            _v$19 = !docked(),
-            _v$20 = focus() === "explorer" ? theme.border.base : theme.background.raised.base,
-            _v$21 = theme.text.base,
-            _v$22 = TextAttributes.BOLD,
+          var _v$16 = explorerWidth(),
+            _v$17 = surface(),
+            _v$18 = !docked(),
+            _v$19 = focus() === "explorer" ? theme.border.base : theme.background.raised.base,
+            _v$20 = theme.text.base,
+            _v$21 = TextAttributes.BOLD,
+            _v$22 = theme.text.muted,
             _v$23 = theme.text.muted,
             _v$24 = theme.text.muted,
-            _v$25 = theme.text.muted,
-            _v$26 = query(),
-            _v$27 = searchMode() === "name" ? "Search files…" : "Search content…",
-            _v$28 = surface(),
-            _v$29 = theme.text.base,
-            _v$30 = theme.text.base;
-          _v$17 !== _p$.e && (_p$.e = _$setProp(_el$32, "width", _v$17, _p$.e));
-          _v$18 !== _p$.t && (_p$.t = _$setProp(_el$32, "backgroundColor", _v$18, _p$.t));
-          _v$19 !== _p$.a && (_p$.a = _$setProp(_el$32, "border", _v$19, _p$.a));
-          _v$20 !== _p$.o && (_p$.o = _$setProp(_el$32, "borderColor", _v$20, _p$.o));
-          _v$21 !== _p$.i && (_p$.i = _$setProp(_el$34, "fg", _v$21, _p$.i));
-          _v$22 !== _p$.n && (_p$.n = _$setProp(_el$34, "attributes", _v$22, _p$.n));
-          _v$23 !== _p$.s && (_p$.s = _$setProp(_el$36, "fg", _v$23, _p$.s));
-          _v$24 !== _p$.h && (_p$.h = _$setProp(_el$39, "fg", _v$24, _p$.h));
-          _v$25 !== _p$.r && (_p$.r = _$setProp(_el$40, "fg", _v$25, _p$.r));
-          _v$26 !== _p$.d && (_p$.d = _$setProp(_el$43, "value", _v$26, _p$.d));
-          _v$27 !== _p$.l && (_p$.l = _$setProp(_el$43, "placeholder", _v$27, _p$.l));
-          _v$28 !== _p$.u && (_p$.u = _$setProp(_el$43, "backgroundColor", _v$28, _p$.u));
-          _v$29 !== _p$.c && (_p$.c = _$setProp(_el$43, "textColor", _v$29, _p$.c));
-          _v$30 !== _p$.w && (_p$.w = _$setProp(_el$43, "focusedTextColor", _v$30, _p$.w));
+            _v$25 = query(),
+            _v$26 = searchMode() === "name" ? "Search files…" : "Search content…",
+            _v$27 = surface(),
+            _v$28 = theme.text.base,
+            _v$29 = theme.text.base;
+          _v$16 !== _p$.e && (_p$.e = _$setProp(_el$31, "width", _v$16, _p$.e));
+          _v$17 !== _p$.t && (_p$.t = _$setProp(_el$31, "backgroundColor", _v$17, _p$.t));
+          _v$18 !== _p$.a && (_p$.a = _$setProp(_el$31, "border", _v$18, _p$.a));
+          _v$19 !== _p$.o && (_p$.o = _$setProp(_el$31, "borderColor", _v$19, _p$.o));
+          _v$20 !== _p$.i && (_p$.i = _$setProp(_el$33, "fg", _v$20, _p$.i));
+          _v$21 !== _p$.n && (_p$.n = _$setProp(_el$33, "attributes", _v$21, _p$.n));
+          _v$22 !== _p$.s && (_p$.s = _$setProp(_el$35, "fg", _v$22, _p$.s));
+          _v$23 !== _p$.h && (_p$.h = _$setProp(_el$38, "fg", _v$23, _p$.h));
+          _v$24 !== _p$.r && (_p$.r = _$setProp(_el$39, "fg", _v$24, _p$.r));
+          _v$25 !== _p$.d && (_p$.d = _$setProp(_el$42, "value", _v$25, _p$.d));
+          _v$26 !== _p$.l && (_p$.l = _$setProp(_el$42, "placeholder", _v$26, _p$.l));
+          _v$27 !== _p$.u && (_p$.u = _$setProp(_el$42, "backgroundColor", _v$27, _p$.u));
+          _v$28 !== _p$.c && (_p$.c = _$setProp(_el$42, "textColor", _v$28, _p$.c));
+          _v$29 !== _p$.w && (_p$.w = _$setProp(_el$42, "focusedTextColor", _v$29, _p$.w));
           return _p$;
         }, {
           e: undefined,
@@ -2459,65 +2466,65 @@ export function Browser(props) {
           c: undefined,
           w: undefined
         });
-        return _el$32;
+        return _el$31;
       }
     }), null);
-    _$insert(_el$31, _$createComponent(Show, {
+    _$insert(_el$30, _$createComponent(Show, {
       get when() {
         return treeHidden();
       },
       get children() {
-        var _el$52 = _$createElement("box"),
-          _el$53 = _$createElement("text");
-        _$insertNode(_el$52, _el$53);
-        _$setProp(_el$52, "width", 2);
-        _$setProp(_el$52, "flexShrink", 0);
-        _$setProp(_el$52, "flexDirection", "column");
-        _$setProp(_el$52, "alignItems", "center");
-        _$setProp(_el$52, "onMouseUp", event => {
+        var _el$51 = _$createElement("box"),
+          _el$52 = _$createElement("text");
+        _$insertNode(_el$51, _el$52);
+        _$setProp(_el$51, "width", 2);
+        _$setProp(_el$51, "flexShrink", 0);
+        _$setProp(_el$51, "flexDirection", "column");
+        _$setProp(_el$51, "alignItems", "center");
+        _$setProp(_el$51, "onMouseUp", event => {
           if (!options().mouse || event.button !== MouseButton.LEFT) return;
           event.stopPropagation?.();
           setTreeHidden(false);
         });
-        _$insertNode(_el$53, _$createTextNode(`»`));
-        _$setProp(_el$53, "wrapMode", "none");
-        _$setProp(_el$53, "selectable", false);
+        _$insertNode(_el$52, _$createTextNode(`»`));
+        _$setProp(_el$52, "wrapMode", "none");
+        _$setProp(_el$52, "selectable", false);
         _$effect(_p$ => {
-          var _v$31 = surface(),
-            _v$32 = theme.text.action.primary.selected;
-          _v$31 !== _p$.e && (_p$.e = _$setProp(_el$52, "backgroundColor", _v$31, _p$.e));
-          _v$32 !== _p$.t && (_p$.t = _$setProp(_el$53, "fg", _v$32, _p$.t));
+          var _v$30 = surface(),
+            _v$31 = theme.text.action.primary.selected;
+          _v$30 !== _p$.e && (_p$.e = _$setProp(_el$51, "backgroundColor", _v$30, _p$.e));
+          _v$31 !== _p$.t && (_p$.t = _$setProp(_el$52, "fg", _v$31, _p$.t));
           return _p$;
         }, {
           e: undefined,
           t: undefined
         });
-        return _el$52;
+        return _el$51;
       }
     }), null);
-    _$insert(_el$31, _$createComponent(Show, {
+    _$insert(_el$30, _$createComponent(Show, {
       get when() {
         return showEditor();
       },
       get children() {
-        var _el$55 = _$createElement("box");
-        _$setProp(_el$55, "flexGrow", 1);
-        _$setProp(_el$55, "minWidth", 0);
-        _$setProp(_el$55, "minHeight", 0);
-        _$setProp(_el$55, "flexDirection", "column");
-        _$insert(_el$55, _$createComponent(Show, {
+        var _el$54 = _$createElement("box");
+        _$setProp(_el$54, "flexGrow", 1);
+        _$setProp(_el$54, "minWidth", 0);
+        _$setProp(_el$54, "minHeight", 0);
+        _$setProp(_el$54, "flexDirection", "column");
+        _$insert(_el$54, _$createComponent(Show, {
           get when() {
             return _$memo(() => !!!simple())() && docs().length > 0;
           },
           get children() {
-            var _el$56 = _$createElement("box"),
-              _el$57 = _$createElement("text");
-            _$insertNode(_el$56, _el$57);
-            _$setProp(_el$56, "height", 1);
-            _$setProp(_el$56, "flexShrink", 0);
-            _$setProp(_el$56, "flexDirection", "row");
-            _$setProp(_el$56, "overflow", "hidden");
-            _$insert(_el$56, _$createComponent(For, {
+            var _el$55 = _$createElement("box"),
+              _el$56 = _$createElement("text");
+            _$insertNode(_el$55, _el$56);
+            _$setProp(_el$55, "height", 1);
+            _$setProp(_el$55, "flexShrink", 0);
+            _$setProp(_el$55, "flexDirection", "row");
+            _$setProp(_el$55, "overflow", "hidden");
+            _$insert(_el$55, _$createComponent(For, {
               get each() {
                 return docs();
               },
@@ -2527,170 +2534,170 @@ export function Browser(props) {
                   return position();
                 }
               })
-            }), _el$57);
-            _$insertNode(_el$57, _$createTextNode(` `));
-            _$setProp(_el$57, "flexGrow", 1);
-            _$setProp(_el$57, "wrapMode", "none");
-            _$effect(_$p => _$setProp(_el$57, "fg", theme.text.muted, _$p));
-            return _el$56;
+            }), _el$56);
+            _$insertNode(_el$56, _$createTextNode(` `));
+            _$setProp(_el$56, "flexGrow", 1);
+            _$setProp(_el$56, "wrapMode", "none");
+            _$effect(_$p => _$setProp(_el$56, "fg", theme.text.muted, _$p));
+            return _el$55;
           }
         }), null);
-        _$insert(_el$55, _$createComponent(Show, {
+        _$insert(_el$54, _$createComponent(Show, {
           get when() {
             return doc()?.path;
           },
           keyed: true,
           get fallback() {
             return (() => {
-              var _el$89 = _$createElement("box"),
-                _el$90 = _$createElement("text"),
-                _el$91 = _$createElement("text");
-              _$insertNode(_el$89, _el$90);
-              _$insertNode(_el$89, _el$91);
-              _$setProp(_el$89, "flexGrow", 1);
-              _$setProp(_el$89, "minHeight", 0);
-              _$setProp(_el$89, "flexDirection", "column");
-              _$setProp(_el$89, "alignItems", "center");
-              _$setProp(_el$89, "justifyContent", "center");
-              _$setProp(_el$89, "gap", 1);
-              _$insert(_el$90, () => simple() ? "File browser" : "OpenCode files");
-              _$insert(_el$91, () => simple() || docked() ? "Select a file on the left and press Enter." : "Browse, edit and review without leaving the TUI.");
-              _$insert(_el$89, _$createComponent(Show, {
+              var _el$88 = _$createElement("box"),
+                _el$89 = _$createElement("text"),
+                _el$90 = _$createElement("text");
+              _$insertNode(_el$88, _el$89);
+              _$insertNode(_el$88, _el$90);
+              _$setProp(_el$88, "flexGrow", 1);
+              _$setProp(_el$88, "minHeight", 0);
+              _$setProp(_el$88, "flexDirection", "column");
+              _$setProp(_el$88, "alignItems", "center");
+              _$setProp(_el$88, "justifyContent", "center");
+              _$setProp(_el$88, "gap", 1);
+              _$insert(_el$89, () => simple() ? "File browser" : "OpenCode files");
+              _$insert(_el$90, () => simple() || docked() ? "Select a file on the left and press Enter." : "Browse, edit and review without leaving the TUI.");
+              _$insert(_el$88, _$createComponent(Show, {
                 get when() {
                   return _$memo(() => !!docked())() && !simple();
                 },
                 get children() {
-                  var _el$92 = _$createElement("text");
-                  _$insertNode(_el$92, _$createTextNode(`tab pane · ctrl+f search · e edit · ctrl+s save`));
-                  _$setProp(_el$92, "wrapMode", "word");
-                  _$effect(_$p => _$setProp(_el$92, "fg", theme.text.muted, _$p));
-                  return _el$92;
+                  var _el$91 = _$createElement("text");
+                  _$insertNode(_el$91, _$createTextNode(`tab pane · ctrl+f search · e edit · ctrl+s save`));
+                  _$setProp(_el$91, "wrapMode", "word");
+                  _$effect(_$p => _$setProp(_el$91, "fg", theme.text.muted, _$p));
+                  return _el$91;
                 }
               }), null);
-              _$insert(_el$89, _$createComponent(Show, {
+              _$insert(_el$88, _$createComponent(Show, {
                 get when() {
                   return _$memo(() => !!!simple())() && !docked();
                 },
                 get children() {
-                  var _el$94 = _$createElement("box"),
-                    _el$95 = _$createElement("text"),
-                    _el$97 = _$createElement("box"),
-                    _el$98 = _$createElement("text"),
-                    _el$100 = _$createElement("text"),
-                    _el$102 = _$createElement("box"),
-                    _el$103 = _$createElement("text"),
-                    _el$105 = _$createElement("text"),
-                    _el$107 = _$createElement("box"),
-                    _el$108 = _$createElement("text"),
-                    _el$110 = _$createElement("text"),
-                    _el$112 = _$createElement("box"),
-                    _el$113 = _$createElement("text"),
-                    _el$115 = _$createElement("text"),
-                    _el$117 = _$createElement("box"),
-                    _el$118 = _$createElement("text"),
-                    _el$120 = _$createElement("text"),
-                    _el$122 = _$createElement("box"),
-                    _el$123 = _$createElement("text"),
-                    _el$125 = _$createElement("text");
-                  _$insertNode(_el$94, _el$95);
-                  _$insertNode(_el$94, _el$97);
-                  _$insertNode(_el$94, _el$102);
-                  _$insertNode(_el$94, _el$107);
-                  _$insertNode(_el$94, _el$112);
-                  _$insertNode(_el$94, _el$117);
-                  _$insertNode(_el$94, _el$122);
-                  _$setProp(_el$94, "flexDirection", "column");
-                  _$setProp(_el$94, "gap", 1);
-                  _$setProp(_el$94, "paddingTop", 1);
-                  _$setProp(_el$94, "border", true);
-                  _$setProp(_el$94, "paddingLeft", 2);
-                  _$setProp(_el$94, "paddingRight", 2);
-                  _$insertNode(_el$95, _$createTextNode(`Quick start`));
-                  _$insertNode(_el$97, _el$98);
-                  _$insertNode(_el$97, _el$100);
-                  _$setProp(_el$97, "flexDirection", "row");
-                  _$setProp(_el$97, "gap", 2);
-                  _$insertNode(_el$98, _$createTextNode(`↑ ↓ enter`));
-                  _$setProp(_el$98, "wrapMode", "none");
-                  _$setProp(_el$98, "width", 18);
-                  _$insertNode(_el$100, _$createTextNode(`move and open`));
-                  _$setProp(_el$100, "wrapMode", "none");
-                  _$insertNode(_el$102, _el$103);
-                  _$insertNode(_el$102, _el$105);
-                  _$setProp(_el$102, "flexDirection", "row");
-                  _$setProp(_el$102, "gap", 2);
-                  _$insertNode(_el$103, _$createTextNode(`ctrl+f / ctrl+e`));
-                  _$setProp(_el$103, "wrapMode", "none");
-                  _$setProp(_el$103, "width", 18);
-                  _$insertNode(_el$105, _$createTextNode(`search names or content`));
-                  _$setProp(_el$105, "wrapMode", "none");
-                  _$insertNode(_el$107, _el$108);
-                  _$insertNode(_el$107, _el$110);
-                  _$setProp(_el$107, "flexDirection", "row");
-                  _$setProp(_el$107, "gap", 2);
-                  _$insertNode(_el$108, _$createTextNode(`e / ctrl+s`));
-                  _$setProp(_el$108, "wrapMode", "none");
-                  _$setProp(_el$108, "width", 18);
-                  _$insertNode(_el$110, _$createTextNode(`edit and save`));
-                  _$setProp(_el$110, "wrapMode", "none");
-                  _$insertNode(_el$112, _el$113);
-                  _$insertNode(_el$112, _el$115);
-                  _$setProp(_el$112, "flexDirection", "row");
-                  _$setProp(_el$112, "gap", 2);
-                  _$insertNode(_el$113, _$createTextNode(`ctrl+g`));
-                  _$setProp(_el$113, "wrapMode", "none");
-                  _$setProp(_el$113, "width", 18);
-                  _$insertNode(_el$115, _$createTextNode(`git changes, stage and commit`));
-                  _$setProp(_el$115, "wrapMode", "none");
-                  _$insertNode(_el$117, _el$118);
-                  _$insertNode(_el$117, _el$120);
-                  _$setProp(_el$117, "flexDirection", "row");
-                  _$setProp(_el$117, "gap", 2);
-                  _$insertNode(_el$118, _$createTextNode(`F2`));
-                  _$setProp(_el$118, "wrapMode", "none");
-                  _$setProp(_el$118, "width", 18);
-                  _$insertNode(_el$120, _$createTextNode(`preferences, including simple mode`));
-                  _$setProp(_el$120, "wrapMode", "none");
-                  _$insertNode(_el$122, _el$123);
-                  _$insertNode(_el$122, _el$125);
-                  _$setProp(_el$122, "flexDirection", "row");
-                  _$setProp(_el$122, "gap", 2);
-                  _$insertNode(_el$123, _$createTextNode(`F1`));
-                  _$setProp(_el$123, "wrapMode", "none");
-                  _$setProp(_el$123, "width", 18);
-                  _$insertNode(_el$125, _$createTextNode(`every shortcut`));
-                  _$setProp(_el$125, "wrapMode", "none");
+                  var _el$93 = _$createElement("box"),
+                    _el$94 = _$createElement("text"),
+                    _el$96 = _$createElement("box"),
+                    _el$97 = _$createElement("text"),
+                    _el$99 = _$createElement("text"),
+                    _el$101 = _$createElement("box"),
+                    _el$102 = _$createElement("text"),
+                    _el$104 = _$createElement("text"),
+                    _el$106 = _$createElement("box"),
+                    _el$107 = _$createElement("text"),
+                    _el$109 = _$createElement("text"),
+                    _el$111 = _$createElement("box"),
+                    _el$112 = _$createElement("text"),
+                    _el$114 = _$createElement("text"),
+                    _el$116 = _$createElement("box"),
+                    _el$117 = _$createElement("text"),
+                    _el$119 = _$createElement("text"),
+                    _el$121 = _$createElement("box"),
+                    _el$122 = _$createElement("text"),
+                    _el$124 = _$createElement("text");
+                  _$insertNode(_el$93, _el$94);
+                  _$insertNode(_el$93, _el$96);
+                  _$insertNode(_el$93, _el$101);
+                  _$insertNode(_el$93, _el$106);
+                  _$insertNode(_el$93, _el$111);
+                  _$insertNode(_el$93, _el$116);
+                  _$insertNode(_el$93, _el$121);
+                  _$setProp(_el$93, "flexDirection", "column");
+                  _$setProp(_el$93, "gap", 1);
+                  _$setProp(_el$93, "paddingTop", 1);
+                  _$setProp(_el$93, "border", true);
+                  _$setProp(_el$93, "paddingLeft", 2);
+                  _$setProp(_el$93, "paddingRight", 2);
+                  _$insertNode(_el$94, _$createTextNode(`Quick start`));
+                  _$insertNode(_el$96, _el$97);
+                  _$insertNode(_el$96, _el$99);
+                  _$setProp(_el$96, "flexDirection", "row");
+                  _$setProp(_el$96, "gap", 2);
+                  _$insertNode(_el$97, _$createTextNode(`↑ ↓ enter`));
+                  _$setProp(_el$97, "wrapMode", "none");
+                  _$setProp(_el$97, "width", 18);
+                  _$insertNode(_el$99, _$createTextNode(`move and open`));
+                  _$setProp(_el$99, "wrapMode", "none");
+                  _$insertNode(_el$101, _el$102);
+                  _$insertNode(_el$101, _el$104);
+                  _$setProp(_el$101, "flexDirection", "row");
+                  _$setProp(_el$101, "gap", 2);
+                  _$insertNode(_el$102, _$createTextNode(`ctrl+f / ctrl+e`));
+                  _$setProp(_el$102, "wrapMode", "none");
+                  _$setProp(_el$102, "width", 18);
+                  _$insertNode(_el$104, _$createTextNode(`search names or content`));
+                  _$setProp(_el$104, "wrapMode", "none");
+                  _$insertNode(_el$106, _el$107);
+                  _$insertNode(_el$106, _el$109);
+                  _$setProp(_el$106, "flexDirection", "row");
+                  _$setProp(_el$106, "gap", 2);
+                  _$insertNode(_el$107, _$createTextNode(`e / ctrl+s`));
+                  _$setProp(_el$107, "wrapMode", "none");
+                  _$setProp(_el$107, "width", 18);
+                  _$insertNode(_el$109, _$createTextNode(`edit and save`));
+                  _$setProp(_el$109, "wrapMode", "none");
+                  _$insertNode(_el$111, _el$112);
+                  _$insertNode(_el$111, _el$114);
+                  _$setProp(_el$111, "flexDirection", "row");
+                  _$setProp(_el$111, "gap", 2);
+                  _$insertNode(_el$112, _$createTextNode(`ctrl+g`));
+                  _$setProp(_el$112, "wrapMode", "none");
+                  _$setProp(_el$112, "width", 18);
+                  _$insertNode(_el$114, _$createTextNode(`git changes, stage and commit`));
+                  _$setProp(_el$114, "wrapMode", "none");
+                  _$insertNode(_el$116, _el$117);
+                  _$insertNode(_el$116, _el$119);
+                  _$setProp(_el$116, "flexDirection", "row");
+                  _$setProp(_el$116, "gap", 2);
+                  _$insertNode(_el$117, _$createTextNode(`F2`));
+                  _$setProp(_el$117, "wrapMode", "none");
+                  _$setProp(_el$117, "width", 18);
+                  _$insertNode(_el$119, _$createTextNode(`preferences, including simple mode`));
+                  _$setProp(_el$119, "wrapMode", "none");
+                  _$insertNode(_el$121, _el$122);
+                  _$insertNode(_el$121, _el$124);
+                  _$setProp(_el$121, "flexDirection", "row");
+                  _$setProp(_el$121, "gap", 2);
+                  _$insertNode(_el$122, _$createTextNode(`F1`));
+                  _$setProp(_el$122, "wrapMode", "none");
+                  _$setProp(_el$122, "width", 18);
+                  _$insertNode(_el$124, _$createTextNode(`every shortcut`));
+                  _$setProp(_el$124, "wrapMode", "none");
                   _$effect(_p$ => {
-                    var _v$58 = theme.border.base,
-                      _v$59 = theme.text.action.primary.selected,
-                      _v$60 = TextAttributes.BOLD,
-                      _v$61 = theme.text.muted,
-                      _v$62 = theme.text.base,
-                      _v$63 = theme.text.muted,
-                      _v$64 = theme.text.base,
-                      _v$65 = theme.text.muted,
-                      _v$66 = theme.text.base,
-                      _v$67 = theme.text.muted,
-                      _v$68 = theme.text.base,
-                      _v$69 = theme.text.muted,
-                      _v$70 = theme.text.base,
-                      _v$71 = theme.text.muted,
-                      _v$72 = theme.text.base;
-                    _v$58 !== _p$.e && (_p$.e = _$setProp(_el$94, "borderColor", _v$58, _p$.e));
-                    _v$59 !== _p$.t && (_p$.t = _$setProp(_el$95, "fg", _v$59, _p$.t));
-                    _v$60 !== _p$.a && (_p$.a = _$setProp(_el$95, "attributes", _v$60, _p$.a));
-                    _v$61 !== _p$.o && (_p$.o = _$setProp(_el$98, "fg", _v$61, _p$.o));
-                    _v$62 !== _p$.i && (_p$.i = _$setProp(_el$100, "fg", _v$62, _p$.i));
-                    _v$63 !== _p$.n && (_p$.n = _$setProp(_el$103, "fg", _v$63, _p$.n));
-                    _v$64 !== _p$.s && (_p$.s = _$setProp(_el$105, "fg", _v$64, _p$.s));
-                    _v$65 !== _p$.h && (_p$.h = _$setProp(_el$108, "fg", _v$65, _p$.h));
-                    _v$66 !== _p$.r && (_p$.r = _$setProp(_el$110, "fg", _v$66, _p$.r));
-                    _v$67 !== _p$.d && (_p$.d = _$setProp(_el$113, "fg", _v$67, _p$.d));
-                    _v$68 !== _p$.l && (_p$.l = _$setProp(_el$115, "fg", _v$68, _p$.l));
-                    _v$69 !== _p$.u && (_p$.u = _$setProp(_el$118, "fg", _v$69, _p$.u));
-                    _v$70 !== _p$.c && (_p$.c = _$setProp(_el$120, "fg", _v$70, _p$.c));
-                    _v$71 !== _p$.w && (_p$.w = _$setProp(_el$123, "fg", _v$71, _p$.w));
-                    _v$72 !== _p$.m && (_p$.m = _$setProp(_el$125, "fg", _v$72, _p$.m));
+                    var _v$57 = theme.border.base,
+                      _v$58 = theme.text.action.primary.selected,
+                      _v$59 = TextAttributes.BOLD,
+                      _v$60 = theme.text.muted,
+                      _v$61 = theme.text.base,
+                      _v$62 = theme.text.muted,
+                      _v$63 = theme.text.base,
+                      _v$64 = theme.text.muted,
+                      _v$65 = theme.text.base,
+                      _v$66 = theme.text.muted,
+                      _v$67 = theme.text.base,
+                      _v$68 = theme.text.muted,
+                      _v$69 = theme.text.base,
+                      _v$70 = theme.text.muted,
+                      _v$71 = theme.text.base;
+                    _v$57 !== _p$.e && (_p$.e = _$setProp(_el$93, "borderColor", _v$57, _p$.e));
+                    _v$58 !== _p$.t && (_p$.t = _$setProp(_el$94, "fg", _v$58, _p$.t));
+                    _v$59 !== _p$.a && (_p$.a = _$setProp(_el$94, "attributes", _v$59, _p$.a));
+                    _v$60 !== _p$.o && (_p$.o = _$setProp(_el$97, "fg", _v$60, _p$.o));
+                    _v$61 !== _p$.i && (_p$.i = _$setProp(_el$99, "fg", _v$61, _p$.i));
+                    _v$62 !== _p$.n && (_p$.n = _$setProp(_el$102, "fg", _v$62, _p$.n));
+                    _v$63 !== _p$.s && (_p$.s = _$setProp(_el$104, "fg", _v$63, _p$.s));
+                    _v$64 !== _p$.h && (_p$.h = _$setProp(_el$107, "fg", _v$64, _p$.h));
+                    _v$65 !== _p$.r && (_p$.r = _$setProp(_el$109, "fg", _v$65, _p$.r));
+                    _v$66 !== _p$.d && (_p$.d = _$setProp(_el$112, "fg", _v$66, _p$.d));
+                    _v$67 !== _p$.l && (_p$.l = _$setProp(_el$114, "fg", _v$67, _p$.l));
+                    _v$68 !== _p$.u && (_p$.u = _$setProp(_el$117, "fg", _v$68, _p$.u));
+                    _v$69 !== _p$.c && (_p$.c = _$setProp(_el$119, "fg", _v$69, _p$.c));
+                    _v$70 !== _p$.w && (_p$.w = _$setProp(_el$122, "fg", _v$70, _p$.w));
+                    _v$71 !== _p$.m && (_p$.m = _$setProp(_el$124, "fg", _v$71, _p$.m));
                     return _p$;
                   }, {
                     e: undefined,
@@ -2709,46 +2716,46 @@ export function Browser(props) {
                     w: undefined,
                     m: undefined
                   });
-                  return _el$94;
+                  return _el$93;
                 }
               }), null);
               _$effect(_p$ => {
-                var _v$73 = theme.text.base,
-                  _v$74 = TextAttributes.BOLD,
-                  _v$75 = theme.text.muted;
-                _v$73 !== _p$.e && (_p$.e = _$setProp(_el$90, "fg", _v$73, _p$.e));
-                _v$74 !== _p$.t && (_p$.t = _$setProp(_el$90, "attributes", _v$74, _p$.t));
-                _v$75 !== _p$.a && (_p$.a = _$setProp(_el$91, "fg", _v$75, _p$.a));
+                var _v$72 = theme.text.base,
+                  _v$73 = TextAttributes.BOLD,
+                  _v$74 = theme.text.muted;
+                _v$72 !== _p$.e && (_p$.e = _$setProp(_el$89, "fg", _v$72, _p$.e));
+                _v$73 !== _p$.t && (_p$.t = _$setProp(_el$89, "attributes", _v$73, _p$.t));
+                _v$74 !== _p$.a && (_p$.a = _$setProp(_el$90, "fg", _v$74, _p$.a));
                 return _p$;
               }, {
                 e: undefined,
                 t: undefined,
                 a: undefined
               });
-              return _el$89;
+              return _el$88;
             })();
           },
           get children() {
             return _$createComponent(ErrorBoundary, {
               fallback: cause => (() => {
-                var _el$127 = _$createElement("box"),
-                  _el$128 = _$createElement("text"),
-                  _el$129 = _$createTextNode(`Could not render this file: `);
+                var _el$126 = _$createElement("box"),
+                  _el$127 = _$createElement("text"),
+                  _el$128 = _$createTextNode(`Could not render this file: `);
+                _$insertNode(_el$126, _el$127);
+                _$setProp(_el$126, "flexGrow", 1);
+                _$setProp(_el$126, "padding", 1);
                 _$insertNode(_el$127, _el$128);
-                _$setProp(_el$127, "flexGrow", 1);
-                _$setProp(_el$127, "padding", 1);
-                _$insertNode(_el$128, _el$129);
-                _$setProp(_el$128, "wrapMode", "word");
-                _$insert(_el$128, () => message(cause), null);
-                _$effect(_$p => _$setProp(_el$128, "fg", theme.text.feedback.error.base, _$p));
-                return _el$127;
+                _$setProp(_el$127, "wrapMode", "word");
+                _$insert(_el$127, () => message(cause), null);
+                _$effect(_$p => _$setProp(_el$127, "fg", theme.text.feedback.error.base, _$p));
+                return _el$126;
               })(),
               get children() {
-                var _el$59 = _$createElement("box");
-                _$setProp(_el$59, "flexGrow", 1);
-                _$setProp(_el$59, "minHeight", 0);
-                _$setProp(_el$59, "flexDirection", "column");
-                _$insert(_el$59, _$createComponent(EditorView, {
+                var _el$58 = _$createElement("box");
+                _$setProp(_el$58, "flexGrow", 1);
+                _$setProp(_el$58, "minHeight", 0);
+                _$setProp(_el$58, "flexDirection", "column");
+                _$insert(_el$58, _$createComponent(EditorView, {
                   get doc() {
                     return doc();
                   },
@@ -2794,75 +2801,75 @@ export function Browser(props) {
                   onToggleMode: toggleEdit,
                   onReady: api => editorApi = api
                 }));
-                return _el$59;
+                return _el$58;
               }
             });
           }
         }), null);
-        _$effect(_$p => _$setProp(_el$55, "backgroundColor", surface(), _$p));
-        return _el$55;
+        _$effect(_$p => _$setProp(_el$54, "backgroundColor", surface(), _$p));
+        return _el$54;
       }
     }), null);
-    _$insert(_el$31, _$createComponent(Show, {
+    _$insert(_el$30, _$createComponent(Show, {
       get when() {
         return showChanges();
       },
       get children() {
-        var _el$60 = _$createElement("box"),
-          _el$61 = _$createElement("box"),
-          _el$62 = _$createElement("text"),
+        var _el$59 = _$createElement("box"),
+          _el$60 = _$createElement("box"),
+          _el$61 = _$createElement("text"),
+          _el$63 = _$createElement("text"),
           _el$64 = _$createElement("text"),
-          _el$65 = _$createElement("text"),
-          _el$66 = _$createTextNode(` staged`),
-          _el$67 = _$createElement("scrollbox"),
-          _el$72 = _$createElement("box"),
-          _el$73 = _$createElement("text"),
-          _el$75 = _$createElement("text"),
-          _el$77 = _$createElement("text"),
-          _el$79 = _$createElement("text");
+          _el$65 = _$createTextNode(` staged`),
+          _el$66 = _$createElement("scrollbox"),
+          _el$71 = _$createElement("box"),
+          _el$72 = _$createElement("text"),
+          _el$74 = _$createElement("text"),
+          _el$76 = _$createElement("text"),
+          _el$78 = _$createElement("text");
+        _$insertNode(_el$59, _el$60);
+        _$insertNode(_el$59, _el$66);
+        _$insertNode(_el$59, _el$71);
+        _$setProp(_el$59, "width", 30);
+        _$setProp(_el$59, "flexShrink", 0);
+        _$setProp(_el$59, "minHeight", 0);
+        _$setProp(_el$59, "flexDirection", "column");
+        _$setProp(_el$59, "border", true);
         _$insertNode(_el$60, _el$61);
-        _$insertNode(_el$60, _el$67);
-        _$insertNode(_el$60, _el$72);
-        _$setProp(_el$60, "width", 30);
+        _$insertNode(_el$60, _el$63);
+        _$insertNode(_el$60, _el$64);
+        _$setProp(_el$60, "height", 1);
         _$setProp(_el$60, "flexShrink", 0);
-        _$setProp(_el$60, "minHeight", 0);
-        _$setProp(_el$60, "flexDirection", "column");
-        _$setProp(_el$60, "border", true);
-        _$insertNode(_el$61, _el$62);
-        _$insertNode(_el$61, _el$64);
-        _$insertNode(_el$61, _el$65);
-        _$setProp(_el$61, "height", 1);
-        _$setProp(_el$61, "flexShrink", 0);
-        _$setProp(_el$61, "paddingLeft", 1);
-        _$setProp(_el$61, "paddingRight", 1);
-        _$setProp(_el$61, "flexDirection", "row");
-        _$setProp(_el$61, "gap", 1);
-        _$insertNode(_el$62, _$createTextNode(`CHANGES`));
-        _$setProp(_el$62, "wrapMode", "none");
+        _$setProp(_el$60, "paddingLeft", 1);
+        _$setProp(_el$60, "paddingRight", 1);
+        _$setProp(_el$60, "flexDirection", "row");
+        _$setProp(_el$60, "gap", 1);
+        _$insertNode(_el$61, _$createTextNode(`CHANGES`));
+        _$setProp(_el$61, "wrapMode", "none");
+        _$setProp(_el$63, "wrapMode", "none");
+        _$setProp(_el$63, "flexGrow", 1);
+        _$insert(_el$63, () => gitState().changes.length);
+        _$insertNode(_el$64, _el$65);
         _$setProp(_el$64, "wrapMode", "none");
-        _$setProp(_el$64, "flexGrow", 1);
-        _$insert(_el$64, () => gitState().changes.length);
-        _$insertNode(_el$65, _el$66);
-        _$setProp(_el$65, "wrapMode", "none");
-        _$insert(_el$65, () => gitState().staged, _el$66);
-        _$setProp(_el$67, "flexGrow", 1);
-        _$setProp(_el$67, "minHeight", 0);
-        _$setProp(_el$67, "verticalScrollbarOptions", {
+        _$insert(_el$64, () => gitState().staged, _el$65);
+        _$setProp(_el$66, "flexGrow", 1);
+        _$setProp(_el$66, "minHeight", 0);
+        _$setProp(_el$66, "verticalScrollbarOptions", {
           visible: true
         });
-        _$insert(_el$67, _$createComponent(Show, {
+        _$insert(_el$66, _$createComponent(Show, {
           get when() {
             return gitState().changes.length === 0;
           },
           get children() {
-            var _el$68 = _$createElement("text");
-            _$insertNode(_el$68, _$createTextNode(`No changes`));
-            _$setProp(_el$68, "paddingLeft", 1);
-            _$effect(_$p => _$setProp(_el$68, "fg", theme.text.muted, _$p));
-            return _el$68;
+            var _el$67 = _$createElement("text");
+            _$insertNode(_el$67, _$createTextNode(`No changes`));
+            _$setProp(_el$67, "paddingLeft", 1);
+            _$effect(_$p => _$setProp(_el$67, "fg", theme.text.muted, _$p));
+            return _el$67;
           }
         }), null);
-        _$insert(_el$67, _$createComponent(For, {
+        _$insert(_el$66, _$createComponent(For, {
           get each() {
             return gitState().changes;
           },
@@ -2873,18 +2880,18 @@ export function Browser(props) {
             }
           })
         }), null);
-        _$insert(_el$60, _$createComponent(Show, {
+        _$insert(_el$59, _$createComponent(Show, {
           get when() {
             return composing();
           },
           get children() {
-            var _el$70 = _$createElement("box"),
-              _el$71 = _$createElement("input");
-            _$insertNode(_el$70, _el$71);
-            _$setProp(_el$70, "height", 1);
-            _$setProp(_el$70, "flexShrink", 0);
-            _$setProp(_el$70, "paddingLeft", 1);
-            _$setProp(_el$70, "paddingRight", 1);
+            var _el$69 = _$createElement("box"),
+              _el$70 = _$createElement("input");
+            _$insertNode(_el$69, _el$70);
+            _$setProp(_el$69, "height", 1);
+            _$setProp(_el$69, "flexShrink", 0);
+            _$setProp(_el$69, "paddingLeft", 1);
+            _$setProp(_el$69, "paddingRight", 1);
             _$use(element => {
               commitInput = element;
               setTimeout(() => {
@@ -2892,11 +2899,11 @@ export function Browser(props) {
                   element.focus();
                 } catch {}
               }, 20);
-            }, _el$71);
-            _$setProp(_el$71, "placeholder", "Commit message…");
-            _$setProp(_el$71, "focused", true);
-            _$setProp(_el$71, "onInput", value => setCommitMessage(value));
-            _$setProp(_el$71, "onKeyDown", event => {
+            }, _el$70);
+            _$setProp(_el$70, "placeholder", "Commit message…");
+            _$setProp(_el$70, "focused", true);
+            _$setProp(_el$70, "onInput", value => setCommitMessage(value));
+            _$setProp(_el$70, "onKeyDown", event => {
               const key = String(event.name ?? event.key ?? "").toLowerCase();
               if (key === "escape") {
                 setComposing(false);
@@ -2908,14 +2915,14 @@ export function Browser(props) {
               }
             });
             _$effect(_p$ => {
-              var _v$33 = commitMessage(),
-                _v$34 = surface(),
-                _v$35 = theme.text.base,
-                _v$36 = theme.text.base;
-              _v$33 !== _p$.e && (_p$.e = _$setProp(_el$71, "value", _v$33, _p$.e));
-              _v$34 !== _p$.t && (_p$.t = _$setProp(_el$71, "backgroundColor", _v$34, _p$.t));
-              _v$35 !== _p$.a && (_p$.a = _$setProp(_el$71, "textColor", _v$35, _p$.a));
-              _v$36 !== _p$.o && (_p$.o = _$setProp(_el$71, "focusedTextColor", _v$36, _p$.o));
+              var _v$32 = commitMessage(),
+                _v$33 = surface(),
+                _v$34 = theme.text.base,
+                _v$35 = theme.text.base;
+              _v$32 !== _p$.e && (_p$.e = _$setProp(_el$70, "value", _v$32, _p$.e));
+              _v$33 !== _p$.t && (_p$.t = _$setProp(_el$70, "backgroundColor", _v$33, _p$.t));
+              _v$34 !== _p$.a && (_p$.a = _$setProp(_el$70, "textColor", _v$34, _p$.a));
+              _v$35 !== _p$.o && (_p$.o = _$setProp(_el$70, "focusedTextColor", _v$35, _p$.o));
               return _p$;
             }, {
               e: undefined,
@@ -2923,46 +2930,46 @@ export function Browser(props) {
               a: undefined,
               o: undefined
             });
-            return _el$70;
+            return _el$69;
           }
-        }), _el$72);
-        _$insertNode(_el$72, _el$73);
-        _$insertNode(_el$72, _el$75);
-        _$insertNode(_el$72, _el$77);
-        _$insertNode(_el$72, _el$79);
-        _$setProp(_el$72, "flexShrink", 0);
-        _$setProp(_el$72, "flexDirection", "column");
-        _$setProp(_el$72, "paddingLeft", 1);
-        _$setProp(_el$72, "paddingRight", 1);
-        _$insertNode(_el$73, _$createTextNode(`a stage · u unstage`));
-        _$setProp(_el$73, "wrapMode", "none");
-        _$insertNode(_el$75, _$createTextNode(`d discard · c commit`));
-        _$setProp(_el$75, "wrapMode", "none");
-        _$insertNode(_el$77, _$createTextNode(`l pull · p push`));
-        _$setProp(_el$77, "wrapMode", "none");
-        _$insertNode(_el$79, _$createTextNode(`g history · b branch · R`));
-        _$setProp(_el$79, "wrapMode", "none");
+        }), _el$71);
+        _$insertNode(_el$71, _el$72);
+        _$insertNode(_el$71, _el$74);
+        _$insertNode(_el$71, _el$76);
+        _$insertNode(_el$71, _el$78);
+        _$setProp(_el$71, "flexShrink", 0);
+        _$setProp(_el$71, "flexDirection", "column");
+        _$setProp(_el$71, "paddingLeft", 1);
+        _$setProp(_el$71, "paddingRight", 1);
+        _$insertNode(_el$72, _$createTextNode(`a stage · u unstage`));
+        _$setProp(_el$72, "wrapMode", "none");
+        _$insertNode(_el$74, _$createTextNode(`d discard · c commit`));
+        _$setProp(_el$74, "wrapMode", "none");
+        _$insertNode(_el$76, _$createTextNode(`l pull · p push`));
+        _$setProp(_el$76, "wrapMode", "none");
+        _$insertNode(_el$78, _$createTextNode(`g history · b branch · R`));
+        _$setProp(_el$78, "wrapMode", "none");
         _$effect(_p$ => {
-          var _v$37 = focus() === "changes" ? theme.border.base : theme.background.raised.base,
-            _v$38 = surface(),
-            _v$39 = theme.text.base,
-            _v$40 = TextAttributes.BOLD,
+          var _v$36 = focus() === "changes" ? theme.border.base : theme.background.raised.base,
+            _v$37 = surface(),
+            _v$38 = theme.text.base,
+            _v$39 = TextAttributes.BOLD,
+            _v$40 = theme.text.muted,
             _v$41 = theme.text.muted,
             _v$42 = theme.text.muted,
             _v$43 = theme.text.muted,
             _v$44 = theme.text.muted,
-            _v$45 = theme.text.muted,
-            _v$46 = theme.text.muted;
-          _v$37 !== _p$.e && (_p$.e = _$setProp(_el$60, "borderColor", _v$37, _p$.e));
-          _v$38 !== _p$.t && (_p$.t = _$setProp(_el$60, "backgroundColor", _v$38, _p$.t));
-          _v$39 !== _p$.a && (_p$.a = _$setProp(_el$62, "fg", _v$39, _p$.a));
-          _v$40 !== _p$.o && (_p$.o = _$setProp(_el$62, "attributes", _v$40, _p$.o));
-          _v$41 !== _p$.i && (_p$.i = _$setProp(_el$64, "fg", _v$41, _p$.i));
-          _v$42 !== _p$.n && (_p$.n = _$setProp(_el$65, "fg", _v$42, _p$.n));
-          _v$43 !== _p$.s && (_p$.s = _$setProp(_el$73, "fg", _v$43, _p$.s));
-          _v$44 !== _p$.h && (_p$.h = _$setProp(_el$75, "fg", _v$44, _p$.h));
-          _v$45 !== _p$.r && (_p$.r = _$setProp(_el$77, "fg", _v$45, _p$.r));
-          _v$46 !== _p$.d && (_p$.d = _$setProp(_el$79, "fg", _v$46, _p$.d));
+            _v$45 = theme.text.muted;
+          _v$36 !== _p$.e && (_p$.e = _$setProp(_el$59, "borderColor", _v$36, _p$.e));
+          _v$37 !== _p$.t && (_p$.t = _$setProp(_el$59, "backgroundColor", _v$37, _p$.t));
+          _v$38 !== _p$.a && (_p$.a = _$setProp(_el$61, "fg", _v$38, _p$.a));
+          _v$39 !== _p$.o && (_p$.o = _$setProp(_el$61, "attributes", _v$39, _p$.o));
+          _v$40 !== _p$.i && (_p$.i = _$setProp(_el$63, "fg", _v$40, _p$.i));
+          _v$41 !== _p$.n && (_p$.n = _$setProp(_el$64, "fg", _v$41, _p$.n));
+          _v$42 !== _p$.s && (_p$.s = _$setProp(_el$72, "fg", _v$42, _p$.s));
+          _v$43 !== _p$.h && (_p$.h = _$setProp(_el$74, "fg", _v$43, _p$.h));
+          _v$44 !== _p$.r && (_p$.r = _$setProp(_el$76, "fg", _v$44, _p$.r));
+          _v$45 !== _p$.d && (_p$.d = _$setProp(_el$78, "fg", _v$45, _p$.d));
           return _p$;
         }, {
           e: undefined,
@@ -2976,18 +2983,18 @@ export function Browser(props) {
           r: undefined,
           d: undefined
         });
-        return _el$60;
+        return _el$59;
       }
     }), null);
-    _$insert(_el$31, _$createComponent(Show, {
+    _$insert(_el$30, _$createComponent(Show, {
       get when() {
         return _$memo(() => !!!docked())() && options().mouse;
       },
       get children() {
-        var _el$81 = _$createElement("box");
-        _$setProp(_el$81, "width", 1);
-        _$setProp(_el$81, "flexShrink", 0);
-        _$setProp(_el$81, "onMouseDown", event => {
+        var _el$80 = _$createElement("box");
+        _$setProp(_el$80, "width", 1);
+        _$setProp(_el$80, "flexShrink", 0);
+        _$setProp(_el$80, "onMouseDown", event => {
           if (event.button !== MouseButton.LEFT) return;
           event.stopPropagation();
           setDrag({
@@ -2995,96 +3002,96 @@ export function Browser(props) {
             width: explorerWidth()
           });
         });
-        _$setProp(_el$81, "onMouseDrag", event => {
+        _$setProp(_el$80, "onMouseDrag", event => {
           if (!drag().active) return;
           event.stopPropagation();
           setSplitWidth(Math.max(18, Math.min(60, drag().width + event.deltaX)));
         });
-        _$setProp(_el$81, "onMouseUp", () => setDrag({
+        _$setProp(_el$80, "onMouseUp", () => setDrag({
           active: false,
           width: 0
         }));
-        _$effect(_$p => _$setProp(_el$81, "backgroundColor", drag().active ? theme.border.base : surface(), _$p));
-        return _el$81;
+        _$effect(_$p => _$setProp(_el$80, "backgroundColor", drag().active ? theme.border.base : surface(), _$p));
+        return _el$80;
       }
     }), null);
-    _$insert(_el$24, _$createComponent(Show, {
+    _$insert(_el$23, _$createComponent(Show, {
       get when() {
         return status();
       },
       get children() {
-        var _el$82 = _$createElement("box"),
-          _el$83 = _$createElement("text");
-        _$insertNode(_el$82, _el$83);
-        _$setProp(_el$82, "height", 1);
-        _$setProp(_el$82, "flexShrink", 0);
-        _$setProp(_el$82, "paddingRight", 2);
-        _$setProp(_el$83, "wrapMode", "none");
-        _$setProp(_el$83, "truncate", true);
-        _$insert(_el$83, status);
+        var _el$81 = _$createElement("box"),
+          _el$82 = _$createElement("text");
+        _$insertNode(_el$81, _el$82);
+        _$setProp(_el$81, "height", 1);
+        _$setProp(_el$81, "flexShrink", 0);
+        _$setProp(_el$81, "paddingRight", 2);
+        _$setProp(_el$82, "wrapMode", "none");
+        _$setProp(_el$82, "truncate", true);
+        _$insert(_el$82, status);
         _$effect(_p$ => {
-          var _v$47 = docked() ? 2 : 1,
-            _v$48 = theme.text.feedback.info.base;
-          _v$47 !== _p$.e && (_p$.e = _$setProp(_el$82, "paddingLeft", _v$47, _p$.e));
-          _v$48 !== _p$.t && (_p$.t = _$setProp(_el$83, "fg", _v$48, _p$.t));
+          var _v$46 = docked() ? 2 : 1,
+            _v$47 = theme.text.feedback.info.base;
+          _v$46 !== _p$.e && (_p$.e = _$setProp(_el$81, "paddingLeft", _v$46, _p$.e));
+          _v$47 !== _p$.t && (_p$.t = _$setProp(_el$82, "fg", _v$47, _p$.t));
           return _p$;
         }, {
           e: undefined,
           t: undefined
         });
-        return _el$82;
+        return _el$81;
       }
-    }), _el$84);
-    _$insertNode(_el$84, _el$85);
-    _$insertNode(_el$84, _el$86);
-    _$setProp(_el$84, "height", 1);
-    _$setProp(_el$84, "flexShrink", 0);
-    _$setProp(_el$84, "paddingRight", 2);
-    _$setProp(_el$84, "flexDirection", "row");
-    _$setProp(_el$84, "gap", 1);
+    }), _el$83);
+    _$insertNode(_el$83, _el$84);
+    _$insertNode(_el$83, _el$85);
+    _$setProp(_el$83, "height", 1);
+    _$setProp(_el$83, "flexShrink", 0);
+    _$setProp(_el$83, "paddingRight", 2);
+    _$setProp(_el$83, "flexDirection", "row");
+    _$setProp(_el$83, "gap", 1);
+    _$setProp(_el$84, "wrapMode", "none");
+    _$setProp(_el$84, "truncate", true);
+    _$setProp(_el$84, "flexGrow", 1);
+    _$insert(_el$84, (() => {
+      var _c$5 = _$memo(() => !!typing());
+      return () => _c$5() ? "typing · ctrl+s save · ctrl+←/→ tabs · esc leaves · F4 preview · F1 help" : _$memo(() => focus() === "changes")() ? "a stage · u unstage · d discard · c commit · l pull · p push · g history · b branches" : focus() === "editor" ? "e edit · ctrl+s save · ctrl+w close · ctrl+←/→ tabs · m markdown · F1 help" : "↑↓ move · enter open · right click actions · tab pane · ctrl+f search · F6 tree · F2 prefs · F1 help";
+    })());
     _$setProp(_el$85, "wrapMode", "none");
-    _$setProp(_el$85, "truncate", true);
-    _$setProp(_el$85, "flexGrow", 1);
     _$insert(_el$85, (() => {
-      var _c$6 = _$memo(() => !!typing());
-      return () => _c$6() ? "typing · ctrl+s save · ctrl+←/→ tabs · esc leaves · F4 preview · F1 help" : _$memo(() => focus() === "changes")() ? "a stage · u unstage · d discard · c commit · l pull · p push · g history · b branches" : focus() === "editor" ? "e edit · ctrl+s save · ctrl+w close · ctrl+←/→ tabs · m markdown · F1 help" : "↑↓ move · enter open · right click actions · tab pane · ctrl+f search · F6 tree · F2 prefs · F1 help";
+      var _c$6 = _$memo(() => !!simple());
+      return () => _c$6() ? "simple" : `${docs().length} tabs`;
     })());
-    _$setProp(_el$86, "wrapMode", "none");
-    _$insert(_el$86, (() => {
-      var _c$7 = _$memo(() => !!simple());
-      return () => _c$7() ? "simple" : `${docs().length} tabs`;
-    })());
-    _$insert(_el$84, _$createComponent(Show, {
+    _$insert(_el$83, _$createComponent(Show, {
       get when() {
         return props.panel;
       },
       get children() {
-        var _el$87 = _$createElement("text");
-        _$insertNode(_el$87, _$createTextNode(`f fullscreen`));
-        _$setProp(_el$87, "wrapMode", "none");
-        _$effect(_$p => _$setProp(_el$87, "fg", theme.text.muted, _$p));
-        return _el$87;
+        var _el$86 = _$createElement("text");
+        _$insertNode(_el$86, _$createTextNode(`f fullscreen`));
+        _$setProp(_el$86, "wrapMode", "none");
+        _$effect(_$p => _$setProp(_el$86, "fg", theme.text.muted, _$p));
+        return _el$86;
       }
     }), null);
     _$effect(_p$ => {
-      var _v$49 = surface(),
-        _v$50 = docked() ? 2 : 1,
-        _v$51 = theme.text.base,
-        _v$52 = TextAttributes.BOLD,
+      var _v$48 = surface(),
+        _v$49 = docked() ? 2 : 1,
+        _v$50 = theme.text.base,
+        _v$51 = TextAttributes.BOLD,
+        _v$52 = theme.text.muted,
         _v$53 = theme.text.muted,
-        _v$54 = theme.text.muted,
-        _v$55 = docked() ? 2 : 1,
-        _v$56 = theme.text.muted,
-        _v$57 = theme.text.muted;
-      _v$49 !== _p$.e && (_p$.e = _$setProp(_el$24, "backgroundColor", _v$49, _p$.e));
-      _v$50 !== _p$.t && (_p$.t = _$setProp(_el$25, "paddingLeft", _v$50, _p$.t));
-      _v$51 !== _p$.a && (_p$.a = _$setProp(_el$26, "fg", _v$51, _p$.a));
-      _v$52 !== _p$.o && (_p$.o = _$setProp(_el$26, "attributes", _v$52, _p$.o));
-      _v$53 !== _p$.i && (_p$.i = _$setProp(_el$28, "fg", _v$53, _p$.i));
-      _v$54 !== _p$.n && (_p$.n = _$setProp(_el$30, "fg", _v$54, _p$.n));
-      _v$55 !== _p$.s && (_p$.s = _$setProp(_el$84, "paddingLeft", _v$55, _p$.s));
-      _v$56 !== _p$.h && (_p$.h = _$setProp(_el$85, "fg", _v$56, _p$.h));
-      _v$57 !== _p$.r && (_p$.r = _$setProp(_el$86, "fg", _v$57, _p$.r));
+        _v$54 = docked() ? 2 : 1,
+        _v$55 = theme.text.muted,
+        _v$56 = theme.text.muted;
+      _v$48 !== _p$.e && (_p$.e = _$setProp(_el$23, "backgroundColor", _v$48, _p$.e));
+      _v$49 !== _p$.t && (_p$.t = _$setProp(_el$24, "paddingLeft", _v$49, _p$.t));
+      _v$50 !== _p$.a && (_p$.a = _$setProp(_el$25, "fg", _v$50, _p$.a));
+      _v$51 !== _p$.o && (_p$.o = _$setProp(_el$25, "attributes", _v$51, _p$.o));
+      _v$52 !== _p$.i && (_p$.i = _$setProp(_el$27, "fg", _v$52, _p$.i));
+      _v$53 !== _p$.n && (_p$.n = _$setProp(_el$29, "fg", _v$53, _p$.n));
+      _v$54 !== _p$.s && (_p$.s = _$setProp(_el$83, "paddingLeft", _v$54, _p$.s));
+      _v$55 !== _p$.h && (_p$.h = _$setProp(_el$84, "fg", _v$55, _p$.h));
+      _v$56 !== _p$.r && (_p$.r = _$setProp(_el$85, "fg", _v$56, _p$.r));
       return _p$;
     }, {
       e: undefined,
@@ -3097,7 +3104,7 @@ export function Browser(props) {
       h: undefined,
       r: undefined
     });
-    return _el$24;
+    return _el$23;
   })();
 }
 
