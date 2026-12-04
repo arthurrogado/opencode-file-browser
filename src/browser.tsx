@@ -25,6 +25,7 @@ import {
   parentOf,
   type Entry,
 } from "./lib/util.js"
+import { describeTreeError, isTransportError } from "./lib/errors.js"
 import { useSettings, type Settings } from "./lib/settings.js"
 import { collapseTarget, isNavigate, navigateRows, upTarget } from "./lib/navigation.js"
 import { searchContent, type ContentHit } from "./lib/search.js"
@@ -285,18 +286,22 @@ export function Browser(props: {
     setDirs((cache) => ({ ...cache, [path]: entries }))
   }
 
-  async function loadDirectory(target: string) {
+  async function listDirectory(target: string) {
     const result = await context.client.file.list({
       location: props.location(),
       path: target || undefined,
     })
-    const items = result.data
+    return result.data
       .filter((entry) => options().hidden || !basename(entry.path).startsWith("."))
       .map((entry) => ({ path: entry.path.replace(/\/+$/, ""), type: entry.type }))
       .sort((left, right) => {
         if (left.type !== right.type) return left.type === "directory" ? -1 : 1
         return basename(left.path).localeCompare(basename(right.path), undefined, { sensitivity: "base" })
       })
+  }
+
+  async function loadDirectory(target: string) {
+    const items = await listDirectory(target)
     setCache(target, items)
     return items
   }
@@ -348,19 +353,49 @@ export function Browser(props: {
     setIndex(0)
   }
 
-  async function refreshTree() {
+  /**
+   * Reload every loaded folder into a fresh cache and swap it in only when the
+   * whole load worked. Losing the server for a second used to blank the tree
+   * (`setDirs({})` first) and leave an empty explorer behind; now the previous
+   * listing stays and a transport failure schedules a retry.
+   */
+  let retryTimer: ReturnType<typeof setTimeout> | undefined
+  let retries = 0
+  function retryLater() {
+    if (retryTimer || retries >= 12) return
+    retries++
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined
+      void refreshTree(true)
+    }, 4000)
+  }
+
+  async function refreshTree(background = false) {
     const open = expanded()
     const loaded = Object.keys(dirs()).filter(Boolean)
-    setDirs({})
+    const next: Record<string, Entry[]> = {}
+    const read = async (target: string) => {
+      if (next[target]) return next[target]
+      const items = await listDirectory(target)
+      next[target] = items
+      return items
+    }
     try {
-      await loadDirectory("")
-      for (const directory of loaded) {
-        await loadDirectory(directory).catch(() => undefined)
-      }
+      await read("")
+      for (const directory of loaded) await read(directory).catch(() => undefined)
+      if (navigate() && navRoot()) await read(navRoot()).catch(() => undefined)
+      setDirs(next)
       setExpanded(open)
-      if (navigate() && navRoot()) await loadDirectory(navRoot()).catch(() => undefined)
+      setError(undefined)
+      retries = 0
+      if (retryTimer) {
+        clearTimeout(retryTimer)
+        retryTimer = undefined
+      }
     } catch (cause) {
-      setError(message(cause))
+      setError(describeTreeError(cause))
+      if (background) setStatus("Still offline — F5 retries now")
+      if (isTransportError(cause)) retryLater()
     }
   }
 
@@ -1228,7 +1263,7 @@ export function Browser(props: {
     { id: "file-browser.markdown", title: "Toggle Markdown/source", group: "Files", bind: "m", enabled: () => !inputFocused() && !composing(), run: toggleMarkdown },
     { id: "file-browser.wrap", title: "Toggle line wrap", group: "Files", bind: "w", palette: true, enabled: () => !inputFocused() && !composing(), run: toggleWrap },
     { id: "file-browser.reload", title: "Reload", group: "Files", bind: "r", enabled: () => !inputFocused() && !composing(), run: () => void refresh() },
-    { id: "file-browser.hidden", title: "Toggle hidden files", group: "Files", bind: "h", enabled: () => !inputFocused() && !composing(), run: () => void settings.update((draft) => { draft.hidden = !draft.hidden }).then(refreshTree) },
+    { id: "file-browser.hidden", title: "Toggle hidden files", group: "Files", bind: "h", enabled: () => !inputFocused() && !composing(), run: () => void settings.update((draft) => { draft.hidden = !draft.hidden }).then(() => refreshTree()) },
     {
       id: "file-browser.tree",
       title: "Show/hide the file tree",
@@ -1356,6 +1391,10 @@ export function Browser(props: {
   setController(instance)
   onCleanup(() => {
     if (controller() === instance) setController(undefined)
+    if (retryTimer) {
+      clearTimeout(retryTimer)
+      retryTimer = undefined
+    }
   })
 
   async function promptPath() {
@@ -1492,7 +1531,7 @@ export function Browser(props: {
       void refreshGit()
     }
     if (name === "stage") void git.stage(props.location().directory).then(refreshGit)
-    if (name === "hidden") void settings.update((draft) => ((draft.hidden = !draft.hidden), undefined)).then(refreshTree)
+    if (name === "hidden") void settings.update((draft) => ((draft.hidden = !draft.hidden), undefined)).then(() => refreshTree())
     if (name === "lineNumbers") void settings.update((draft) => ((draft.lineNumbers = !draft.lineNumbers), undefined))
     if (name === "simple") void settings.update((draft) => ((draft.simple = !draft.simple), undefined))
   })
@@ -1906,7 +1945,7 @@ export function Browser(props: {
                 {error()}
               </text>
             </Show>
-            <Show when={!loading() && rows().length === 0}>
+            <Show when={!loading() && !error() && rows().length === 0}>
               <box paddingLeft={1}>
                 <text fg={theme.text.muted} wrapMode="none">
                   {query().trim() ? "No matches" : navigate() && navRoot() ? "empty folder · ← or .. to go up" : "(empty)"}

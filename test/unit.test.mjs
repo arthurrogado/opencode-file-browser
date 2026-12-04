@@ -9,6 +9,7 @@ import { homedir } from "node:os"
 const { navigateRows, upTarget, collapseTarget, isNavigate } = await import("../dist/lib/navigation.js")
 const { fileLinkTarget, installFileLinks } = await import("../dist/lib/links.js")
 const { textWidth, marqueeOverflows, marqueeFrame } = await import("../dist/lib/marquee.js")
+const { isTransportError, describeTreeError } = await import("../dist/lib/errors.js")
 
 const entries = [
   { path: "src/app.ts", type: "file" },
@@ -176,4 +177,39 @@ test("marqueeFrame walks the text by cells", () => {
 test("marqueeFrame never splits a wide character", () => {
   assert.equal(marqueeFrame("名前", 3, 0), "名")
   assert.equal(marqueeFrame("名前", 3, 2), "前 ")
+})
+
+// --- explorer errors -------------------------------------------------------
+
+test("transport failures are recognised from the host client", () => {
+  assert.equal(isTransportError(new Error("Transport: ECONNREFUSED: Unable to connect. Is the computer able to access the url?")), true)
+  assert.equal(isTransportError(new Error("fetch failed")), true)
+  assert.equal(isTransportError(new Error("ECONNRESET")), true)
+  assert.equal(isTransportError(new Error("EACCES: permission denied, scandir '/root'")), false)
+  assert.equal(isTransportError(undefined), false)
+})
+
+test("a lost server reads as a connection problem, not an empty folder", () => {
+  const text = describeTreeError(new Error("Transport: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"))
+  assert.match(text, /Offline: cannot reach the OpenCode server/)
+  assert.match(text, /ECONNREFUSED/)
+  assert.match(text, /F5/)
+  assert.doesNotMatch(text, /Transport:/)
+})
+
+test("the transport message stays short enough for the tree column", () => {
+  const text = describeTreeError(new Error("Transport: ECONNREFUSED: Unable to connect. Is the computer able to access the url?"))
+  assert.ok(text.split("\n").length <= 3)
+  assert.ok(text.length < 90)
+})
+
+test("other failures keep the original message and the retry hint", () => {
+  const text = describeTreeError(new Error("EACCES: permission denied"))
+  assert.match(text, /permission denied/)
+  assert.match(text, /F5 retries/)
+})
+
+test("an empty failure still says something useful", () => {
+  assert.match(describeTreeError(new Error("")), /F5 retries/)
+  assert.match(describeTreeError(undefined), /F5 retries/)
 })

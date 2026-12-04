@@ -14,6 +14,7 @@ import path from "node:path";
 import { copyFile, mkdir, readFile, rename as renameFile, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { HEAVY_CHARS, HEAVY_LINES, MAX_CHARS, MAX_LINES, OVERSIZE_BYTES, OVERSIZE_LINES, basename, clampLongLines, expandHome, filetype, formatBytes, isBinary, isMarkdown, message, parentOf } from "./lib/util.js";
+import { describeTreeError, isTransportError } from "./lib/errors.js";
 import { useSettings } from "./lib/settings.js";
 import { collapseTarget, isNavigate, navigateRows, upTarget } from "./lib/navigation.js";
 import { searchContent } from "./lib/search.js";
@@ -273,12 +274,12 @@ export function Browser(props) {
       [path]: entries
     }));
   }
-  async function loadDirectory(target) {
+  async function listDirectory(target) {
     const result = await context.client.file.list({
       location: props.location(),
       path: target || undefined
     });
-    const items = result.data.filter(entry => options().hidden || !basename(entry.path).startsWith(".")).map(entry => ({
+    return result.data.filter(entry => options().hidden || !basename(entry.path).startsWith(".")).map(entry => ({
       path: entry.path.replace(/\/+$/, ""),
       type: entry.type
     })).sort((left, right) => {
@@ -287,6 +288,9 @@ export function Browser(props) {
         sensitivity: "base"
       });
     });
+  }
+  async function loadDirectory(target) {
+    const items = await listDirectory(target);
     setCache(target, items);
     return items;
   }
@@ -333,19 +337,49 @@ export function Browser(props) {
     setExpanded([]);
     setIndex(0);
   }
-  async function refreshTree() {
+
+  /**
+   * Reload every loaded folder into a fresh cache and swap it in only when the
+   * whole load worked. Losing the server for a second used to blank the tree
+   * (`setDirs({})` first) and leave an empty explorer behind; now the previous
+   * listing stays and a transport failure schedules a retry.
+   */
+  let retryTimer;
+  let retries = 0;
+  function retryLater() {
+    if (retryTimer || retries >= 12) return;
+    retries++;
+    retryTimer = setTimeout(() => {
+      retryTimer = undefined;
+      void refreshTree(true);
+    }, 4000);
+  }
+  async function refreshTree(background = false) {
     const open = expanded();
     const loaded = Object.keys(dirs()).filter(Boolean);
-    setDirs({});
+    const next = {};
+    const read = async target => {
+      if (next[target]) return next[target];
+      const items = await listDirectory(target);
+      next[target] = items;
+      return items;
+    };
     try {
-      await loadDirectory("");
-      for (const directory of loaded) {
-        await loadDirectory(directory).catch(() => undefined);
-      }
+      await read("");
+      for (const directory of loaded) await read(directory).catch(() => undefined);
+      if (navigate() && navRoot()) await read(navRoot()).catch(() => undefined);
+      setDirs(next);
       setExpanded(open);
-      if (navigate() && navRoot()) await loadDirectory(navRoot()).catch(() => undefined);
+      setError(undefined);
+      retries = 0;
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = undefined;
+      }
     } catch (cause) {
-      setError(message(cause));
+      setError(describeTreeError(cause));
+      if (background) setStatus("Still offline — F5 retries now");
+      if (isTransportError(cause)) retryLater();
     }
   }
   async function loadFile(target, external) {
@@ -1556,7 +1590,7 @@ export function Browser(props) {
     enabled: () => !inputFocused() && !composing(),
     run: () => void settings.update(draft => {
       draft.hidden = !draft.hidden;
-    }).then(refreshTree)
+    }).then(() => refreshTree())
   }, {
     id: "file-browser.tree",
     title: "Show/hide the file tree",
@@ -1761,6 +1795,10 @@ export function Browser(props) {
   setController(instance);
   onCleanup(() => {
     if (controller() === instance) setController(undefined);
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = undefined;
+    }
   });
   async function promptPath() {
     const value = await context.ui.dialog.prompt({
@@ -1900,7 +1938,7 @@ export function Browser(props) {
       void refreshGit();
     }
     if (name === "stage") void git.stage(props.location().directory).then(refreshGit);
-    if (name === "hidden") void settings.update(draft => (draft.hidden = !draft.hidden, undefined)).then(refreshTree);
+    if (name === "hidden") void settings.update(draft => (draft.hidden = !draft.hidden, undefined)).then(() => refreshTree());
     if (name === "lineNumbers") void settings.update(draft => (draft.lineNumbers = !draft.lineNumbers, undefined));
     if (name === "simple") void settings.update(draft => (draft.simple = !draft.simple, undefined));
   });
@@ -2370,7 +2408,7 @@ export function Browser(props) {
         }), null);
         _$insert(_el$43, _$createComponent(Show, {
           get when() {
-            return _$memo(() => !!!loading())() && rows().length === 0;
+            return _$memo(() => !!(!loading() && !error()))() && rows().length === 0;
           },
           get children() {
             var _el$45 = _$createElement("box"),

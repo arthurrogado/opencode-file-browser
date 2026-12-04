@@ -322,6 +322,22 @@ sleep 1
 refute "line numbers stayed off" "  1 export const greeting"
 reset_prefs
 
+say "== a failed reload keeps the tree and offers a retry"
+send Home
+sleep 0.4
+expect "tree has rows before the failure" "src/"
+chmod 000 "$FIX"
+send F5
+sleep 3
+refute "the empty placeholder is not shown" "(empty)"
+expect "the failure is reported in the tree" "F5 retries"
+expect "the old listing survives the failure" "src/"
+chmod 755 "$FIX"
+send F5
+sleep 3
+refute "the error clears after a good reload" "F5 retries"
+expect "the listing is still there" "src/"
+
 say ""
 say "== $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
