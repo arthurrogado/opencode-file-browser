@@ -38,10 +38,11 @@ For local development point that entry at a checkout instead:
   history. `Enter` opens a unified diff; `F4` jumps to the real file.
 - **Context menu** — right click a file to copy, move (with a folder picker that
   can go up), rename or delete; right click empty space to create a file or
-  folder, or paste a copy. Right click an open tab (or press `F10` with the
-  editor focused) for **Reveal in the file tree**, which expands the folders
-  and selects the file — or enters its folder in navigate mode. `F10` in the
-  explorer opens the item menu from the keyboard.
+  folder, paste a copy, or **refresh the list** when something changed on disk
+  outside the TUI (a clean file that is open is reloaded too). Right click an
+  open tab (or press `F10` with the editor focused) for **Reveal in the file
+  tree**, which expands the folders and selects the file — or enters its folder
+  in navigate mode. `F10` in the explorer opens the item menu from the keyboard.
 - **Links to files** — click a relative link in a Markdown preview, or in the
   chat transcript, and the file opens here. Absolute paths, `~`, `file://` URLs,
   `#fragments` and `%20` escapes work; `http(s)` links still go to the browser.
@@ -79,7 +80,7 @@ For local development point that entry at a checkout instead:
 | `F3` / `Ctrl+G` | focus the changes panel |
 | `F5` | reload tree, file and git status |
 | `F10` | item actions (file menu) · tab menu with the editor focused |
-| right click (empty space) | new file / new folder / paste |
+| right click (empty space) | new file / new folder / paste / refresh |
 | right click (tab) | reveal in the file tree · close tabs |
 | `r` / `h` / `f` | reload / hidden files / fullscreen |
 | `Esc` | leave editor → clear search → close |

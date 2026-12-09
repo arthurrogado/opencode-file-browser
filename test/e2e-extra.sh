@@ -338,6 +338,32 @@ sleep 3
 refute "the error clears after a good reload" "F5 retries"
 expect "the listing is still there" "src/"
 
+say "== the context menu refreshes the listing and the open file"
+send C-x o
+wait_for "Open file by path" 25 || true
+sleep 0.4
+send "$FIX/src/app.ts"
+sleep 0.4
+send Enter
+sleep 1.8
+expect "fixture file is open" "export const greeting"
+printf 'export const greeting = "Changed elsewhere"\n' > "$FIX/src/app.ts"
+printf 'late arrival\n' > "$FIX/arrived.md"
+sleep 0.4
+refute "the new file is not listed yet" "arrived.md"
+send S-Tab
+sleep 0.4
+send F10
+wait_for "Actions" 25 || true
+sleep 0.4
+send "refres"
+sleep 0.5
+send Enter
+sleep 2
+expect "refresh picks the new file" "arrived.md"
+expect "refresh reloads the open file" "Changed elsewhere"
+rm -f "$FIX/arrived.md"
+
 say ""
 say "== $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -273,18 +273,23 @@ export function EditorView(props) {
       } catch {}
     }
   });
+
+  // Pick up a buffer replaced from disk (F5, the context menu refresh). The
+  // text compare makes this a no-op while typing, when props.doc.text already
+  // matches what the textarea holds.
   createEffect(() => {
-    const revision = props.doc.rev ?? 0;
-    if (!revision) return;
+    const text = props.doc.text;
     const element = textarea;
     if (!element || element.isDestroyed) return;
     try {
-      element.editBuffer.setText(props.doc.text);
+      if (element.plainText === text) return;
+      element.editBuffer.setText(text);
       setCursor({
         line: 1,
         column: 1
       });
       scheduleHighlight();
+      syncViewport();
     } catch {}
   });
   createEffect(() => {

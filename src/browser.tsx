@@ -1100,6 +1100,7 @@ export function Browser(props: {
           ]
         : []),
       ...(clipboard() && pasteTarget ? [{ title: `Paste ${basename(clipboard()!)} here`, value: "paste" }] : []),
+      { title: "Refresh the list", value: "refresh" },
       { title: "Rename…", value: "rename", disabled: !row || row.parent },
       { title: "Delete…", value: "delete", disabled: !row || row.parent },
       { title: `Close tab${targetDoc ? ` (${basename(targetDoc.path)})` : ""}`, value: "close-tab", disabled: !targetDoc },
@@ -1137,6 +1138,35 @@ export function Browser(props: {
     }
     if (choice === "paste") {
       await pasteInto(base)
+      return
+    }
+    if (choice === "refresh") {
+      await refreshTree()
+      await refreshGit()
+      const current = doc()
+      // A clean buffer is safe to pick up from disk; a dirty one is left alone
+      // so this menu item never throws away typing without asking.
+      if (current && !current.diff && !isDirty(current)) {
+        try {
+          const loaded = await loadFile(current.path, current.external)
+          if (!loaded.binary && !loaded.oversize) {
+            setDocs((list) =>
+              list.map((item) =>
+                item.path === current.path && item.external === current.external
+                  ? {
+                      ...item,
+                      text: loaded.text,
+                      original: loaded.text,
+                      truncated: loaded.truncated,
+                      readOnly: loaded.readOnly,
+                    }
+                  : item,
+              ),
+            )
+          }
+        } catch {}
+      }
+      if (!error()) setStatus("Reloaded the list")
       return
     }
     if (choice === "move" && row) {
@@ -1472,7 +1502,13 @@ export function Browser(props: {
           setDocs((list) =>
             list.map((item) =>
               item.path === current.path && item.external === current.external
-                ? { ...item, text: loaded.text, original: loaded.text, truncated: loaded.truncated, readOnly: loaded.readOnly }
+                ? {
+                      ...item,
+                      text: loaded.text,
+                      original: loaded.text,
+                      truncated: loaded.truncated,
+                      readOnly: loaded.readOnly,
+                    }
                 : item,
             ),
           )
